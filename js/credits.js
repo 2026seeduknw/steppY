@@ -170,6 +170,8 @@
     if (a.info.keyword) out.push(['go', 'Keyword Match', `과목 이름에 ${home}의 핵심 단어가 들어 있어요`]);
     else out.push(['neutral', 'Keyword 약함', `과목 이름엔 ${home} 단어가 없어요 · 파견교 ${dept ? `'${dept}' ` : ''}학과 과목이라 넣었어요`]);
     if (a.info.exchangeOk) out.push(['go', '교환학생 수강 가능', '파견교 공식 목록에서 확인']);
+    // 표시가 없으면 '안 된다'로 읽혀서, 확인을 못 했다는 걸 따로 적는다(대부분 학교는 교환학생용 목록이 없다)
+    else out.push(['neutral', '교환학생 수강 여부 미확인', '파견교 공식 목록이 없어 수강 신청 때 확인하세요']);
     if (a.info.spring === 'closed') out.push(['warn', '봄 미개설', '봄학기에 열리지 않는 과목이에요(가을 전용·1년 과목) · 봄 파견이면 들을 수 없어요']);
     else if (a.info.spring === 'unknown') out.push(['neutral', '봄 개설 미확인', '가을학기 시간표 자료라 봄에 열리는지 아직 확인 안 됐어요']);
     return out.map(([tone, name, why]) => `
