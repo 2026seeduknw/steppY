@@ -326,3 +326,18 @@
 
 /* 상단 구분선과 제목 사이 — 기록하기 탭의 제목(Archive your memories)과 같은 간격(21px)으로 */
 body[data-page="consult"] .home-hero { padding-top: 11px; }
+
+/* Talky 신고·숨기기 — 질문 상세 위(.mentor-page z 105)에 뜬다 */
+.m2d-more { justify-self: end; width: 36px; height: 36px; border: 0; background: none; font-size: 20px; line-height: 1; color: var(--v2-ink-soft, #6b6b6b); cursor: pointer; border-radius: 50%; }
+.m2d-more:active { background: rgba(0,0,0,.05); }
+.modal-scrim.talky-guard { z-index: 120; }
+.talky-guard__panel { padding: 18px 16px 12px; display: flex; flex-direction: column; gap: 4px; }
+.talky-guard__title { margin: 0 0 6px; font-size: var(--fs-h3); }
+.talky-guard__lead { margin: 0 0 6px; font-size: var(--fs-small); line-height: 1.55; color: var(--ink-600); word-break: keep-all; }
+.talky-guard__row { display: block; width: 100%; padding: 13px 4px; border: 0; border-top: 1px solid var(--line, rgba(0,0,0,.08)); background: none; font: inherit; font-size: var(--fs-body); text-align: left; color: inherit; cursor: pointer; }
+.talky-guard__row:first-of-type { border-top: 0; }
+.talky-guard__row.is-danger { color: #A0473A; font-weight: 600; }
+.talky-guard__row.is-cancel { text-align: center; color: var(--ink-600); }
+.talky-guard__reasons { display: flex; flex-direction: column; gap: 2px; }
+.talky-guard__reason { display: flex; align-items: center; gap: 10px; padding: 8px 4px; font-size: var(--fs-body); cursor: pointer; }
+.talky-guard__actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
