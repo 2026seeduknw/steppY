@@ -12,6 +12,13 @@
   --moonlight: #EEF0EC;
   --oxford: #02122F;
 
+  /* ---- Color: 주의 안내 상자 — "꼭 직접 확인하세요" 류는 전부 이 오렌지(2026-12-03 통일) ----
+     쓰는 곳: .verify-note · .prep-card__warn · .auth__verify · .wish-warn */
+  --warn-bg: #FFF1E6;
+  --warn-line: #FFD3B0;
+  --warn-ink: #C2560E;     /* 제목·굵은 글씨 */
+  --warn-text: #5C3A1E;    /* 본문 */
+
   /* ---- Color: 유틸리티 화면(캘린더/학점 인정) 전용 강조 배경 ---- */
   --beige: #F0F2F5;
 

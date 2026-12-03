@@ -462,7 +462,7 @@ function wireSchoolModalActions(scrim, school, opts) {
     }
     const active = AppState.toggleFavorite(school.id);
     e.currentTarget.classList.toggle('is-active', active);
-    showToast(active ? '즐겨찾기에 추가했어요' : '즐겨찾기를 해제했어요');
+    showToast(active ? '즐겨찾기에 추가했어요\nPicks에서 희망대학표에 담아 보세요' : '즐겨찾기를 해제했어요');
     trackEvent('wishlist_toggle', { schoolId: school.id, active });
     if (opts.onChange) opts.onChange();
   });
@@ -474,27 +474,6 @@ function wireSchoolModalActions(scrim, school, opts) {
     scrim.querySelector('#modalFooter').outerHTML = schoolModalFooterOnly(school);
     wireSchoolModalActions(scrim, school, opts);
   };
-
-  const wishBtn = scrim.querySelector('#wishToggleBtn');
-  if (wishBtn) wishBtn.addEventListener('click', () => {
-    const rank = AppState.wishlistRankOf(school.id);
-    if (rank) {
-      AppState.removeFromWishlist(school.id);
-      showToast('희망대학표에서 뺐어요');
-    } else {
-      const res = AppState.addToWishlist(school.id);
-      if (!res.ok) {
-        const track = (AppState.profile.exchangeTerm || {}).track;
-        showToast(res.reason === 'full' ? `희망대학표는 ${OIA.WISHLIST_MAX}개까지 쓸 수 있어요`
-          : res.reason === 'track' ? `${OIA.trackLabel(track)} 전형이라 이 학교는 담을 수 없어요` : '이미 담은 학교예요');
-        return;
-      }
-      showToast(`희망대학표에 담았어요 ${res.rank}/${OIA.WISHLIST_MAX}\n순서는 Picks에서 정해요`);
-      trackEvent('wishlist_rank_select', { schoolId: school.id, rank: res.rank });
-    }
-    rerenderFooter();
-    if (opts.onChange) opts.onChange();
-  });
 
   const editMajor = scrim.querySelector('#editMajorBtn');
   if (editMajor) editMajor.addEventListener('click', () => {
@@ -537,26 +516,20 @@ function wireSchoolModalActions(scrim, school, opts) {
 /** 로그인 전에는 저장할 계정이 없다. 희망대학표·배정 대신 로그인 안내를 둔다. */
 const GUEST_MODAL_FOOTER = `<footer class="school-modal__footer school-modal__footer--guest" id="modalFooter">
     <div class="guest-cta">
-      <p class="guest-cta__text">로그인하면 이 학교를 <strong>희망대학표에 담고</strong> 준비를 시작할 수 있어요</p>
-      <a class="btn btn--primary btn--block" href="auth.html">로그인하고 담기</a>
+      <p class="guest-cta__text">로그인하면 이 학교를 <strong>즐겨찾기하고</strong> 준비를 시작할 수 있어요</p>
+      <a class="btn btn--primary btn--block" href="auth.html">로그인하기</a>
     </div>
   </footer>`;
 
 /**
- * 학교 상세 아래 — 희망대학표 담기/빼기와 배정 결과 등록.
- * 희망대학표는 국제처 지원서의 그것과 같다: 최대 25개, 순서대로, 한 언어권만.
- * 순서·지원 학과·기간은 내 저장 화면에서 고친다.
+ * 학교 상세 아래 — 배정 결과 등록. 희망대학표(담기·순서·지원 학과·기간)는 Picks(내 저장)에서 한다.
  */
 function schoolModalFooterOnly(school) {
   if (!AppState.isAuthed) return GUEST_MODAL_FOOTER;
-  const rank = AppState.wishlistRankOf(school.id);
-  const count = AppState.getWishlistList().length;
   const confirmed = AppState.getConfirmedSchool();
   const isMine = confirmed && confirmed.id === school.id;
   const pre = OIA.beforePlacement(AppState.profile);
-  const track = (AppState.profile.exchangeTerm || {}).track;
-  const blocked = !rank && track && !OIA.schoolOffersTrack(school, track);
-  // 한 줄에 [희망대학표 칩][배정 등록 버튼] — 확정한 학교면 그 위에 지원 학과 한 줄
+  // 배정 등록 버튼 — 확정한 학교면 그 위에 지원 학과 한 줄
   return `<footer class="school-modal__footer school-modal__footer--compact" id="modalFooter">
     ${isMine ? `
     <div class="major-pick major-pick--row" id="myMajorRow">
@@ -566,16 +539,7 @@ function schoolModalFooterOnly(school) {
       <div class="major-pick__mount" id="myMajorMount" hidden></div>
     </div>` : ''}
     <div class="school-modal__actions">
-      <!-- 희망대학표 담기 — 장바구니 아이콘 하나. 순위(1·2·3지망…)는 Picks에서 정한다 -->
-      <button type="button" class="wish-cart ${rank ? 'is-on' : ''}${blocked ? ' is-blocked' : ''}" id="wishToggleBtn" ${blocked ? 'aria-disabled="true"' : ''}
-              aria-pressed="${!!rank}"
-              aria-label="${rank ? '희망대학표에서 빼기' : blocked ? `${OIA.trackLabel(track)} 전형이라 담을 수 없어요` : `희망대학표에 담기 (${count}/${OIA.WISHLIST_MAX})`}">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M3 4h2.2l2.1 10.2a1.6 1.6 0 0 0 1.6 1.3h8.3a1.6 1.6 0 0 0 1.6-1.2L20.5 8H6.3"/>
-          <circle cx="9.5" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/>
-          ${rank ? '<path d="M10.5 10.8l2 2 3.6-3.8"/>' : '<path d="M13.3 9.3v4.4M11.1 11.5h4.4"/>'}
-        </svg>
-      </button>
+      <!-- 희망대학표에 담는 건 Picks에서 한다. 여기서는 하트(위)로 즐겨찾기만 -->
       <button class="btn btn--primary" id="confirmSchoolBtn">${isMine
         ? (pre ? '미리 준비 중 ✓' : '배정된 학교 ✓')
         : (pre ? '미리 준비해보기' : '배정 결과로 등록')}</button>

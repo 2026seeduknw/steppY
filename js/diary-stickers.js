@@ -54,7 +54,7 @@
   }
   function setGroupColor(shape, key) { try { localStorage.setItem(colorKey(shape), key); } catch (e) {} }
 
-  // 예전 기본 스티커(SVG) — 탭에서는 뺐지만, 이미 붙인 다이어리가 깨지지 않게 그림은 남겨 둔다
+  // 예전 기본 스티커(SVG) — 별·화살표 말고는 탭에서 뺐지만, 이미 붙인 다이어리가 깨지지 않게 그림은 남겨 둔다
   const LEGACY = [
     { key: 'star', label: '별', r: 1, svg: svg('0 0 120 120',
       `<path d="M60 8 72 44 110 46 80 70 92 108 60 86 28 108 40 70 10 46 48 44Z" fill="#fff" ${ink.replace('fill="none" ', '')}/>`) },
@@ -66,7 +66,7 @@
     { key: 'heart', label: '하트', r: 1, svg: svg('0 0 120 110',
       `<path d="M60 100C20 72 8 52 10 34 12 16 30 6 44 10c8 2 13 8 16 14 3-6 8-12 16-14 14-4 32 6 34 24 2 18-10 38-50 66Z" fill="${RED}" ${ink.replace('fill="none" ', '')}/>` +
       `<path d="M28 30c2-6 8-10 14-10" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none" opacity=".7"/>`) },
-    { key: 'arrow', label: '화살표', r: 2.2, svg: svg('0 0 60 132',
+    { key: 'arrow', label: '물결 화살표', r: 2.2, svg: svg('0 0 60 132',
       `<path d="M30 6c-6 18 8 30 0 48s8 34 0 62" ${ink}/><path d="M14 102l16 22 14-24" ${ink}/>`) },
     { key: 'circle', label: '동그라미', r: 0.45, svg: svg('0 0 220 100',
       `<path d="M30 58C26 30 80 14 128 16s82 18 80 36-46 34-104 32S20 72 40 40c10-14 50-24 92-22" fill="none" stroke="${YELLOW}" stroke-width="6" stroke-linecap="round"/>`) },
@@ -113,6 +113,9 @@
       `<circle cx="40" cy="34" r="26" fill="${RED}" stroke="${INK}" stroke-width="4"/><path d="M40 60v38" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>` +
       `<circle cx="32" cy="26" r="6" fill="#fff" opacity=".7"/>`) }
   ];
+
+  // 예전 스티커 중 별·물결 화살표는 탭에 다시 둔다(2026-12-03) — 키가 그대로라 이미 붙인 것과 같은 그림이다
+  LIST.push(...['star', 'arrow'].map(k => LEGACY.find(x => x.key === k)).filter(Boolean));
 
   const ALL = LIST.concat(PLAIN, LEGACY);
   const cache = {};

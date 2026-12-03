@@ -150,11 +150,13 @@
     return { bg: 'cream', bgImg: '', items };
   }
   /* ---- 다이어리 = 여러 장짜리 노트 ----
-   * 저장 모양: { meta, song, date, title, sheets: [{ bg, bgImg, items, head? }, …] }
+   * 저장 모양: { meta, song, date, title, cover, sheets: [{ bg, bgImg, items, head?, ptitle?, day? }, …] }
+   *   meta.title = 노트 제목(표지·목록에 쓴다) / sheet.ptitle = 그 장의 제목(장 맨 위 머리말에 쓴다) — 둘은 따로다(2026-12-03).
+   *   cover = { color: COVERS 키 } 또는 { color: 'photo', img: 줄인 JPEG }. 없으면 남색 표지.
    * 예전 다이어리(한 장, bg·items 가 맨 위에 있음)는 읽을 때 1쪽짜리 노트로 바꾼다(toBook).
    * 하루 기록 꾸미기(다이어리가 아닌 키)는 지금처럼 한 장이다. */
-  const SHEET_KEYS = ['bg', 'bgImg', 'items', 'head'];
-  const BOOK_KEYS = ['meta', 'song', 'date', 'title'];
+  const SHEET_KEYS = ['bg', 'bgImg', 'items', 'head', 'ptitle', 'day'];
+  const BOOK_KEYS = ['meta', 'song', 'date', 'title', 'cover'];
   function toBook(pg) {
     if (!pg) return { sheets: [{ bg: 'cream', bgImg: '', items: [] }] };
     if (Array.isArray(pg.sheets) && pg.sheets.length) return pg;
@@ -178,15 +180,16 @@
     const sheets = [];
     days.forEach(d => {
       const ph = d.photos || [];
+      const day = d.date || '';
       const chunks = [];
       for (let i = 0; i < ph.length; i += 4) chunks.push(ph.slice(i, i + 4));
       if (!chunks.length) chunks.push([]);
       chunks.forEach((chunk, k) => {
         const pg = defaultPage(k === 0 ? { photos: chunk, body: d.body, location: d.location } : { photos: chunk });
-        sheets.push({ bg: pg.bg, bgImg: pg.bgImg, items: pg.items });
+        sheets.push({ bg: pg.bg, bgImg: pg.bgImg, items: pg.items, ptitle: '', day });
       });
     });
-    return { sheets: sheets.length ? sheets : [{ bg: 'cream', bgImg: '', items: [] }] };
+    return { sheets: sheets.length ? sheets : [{ bg: 'cream', bgImg: '', items: [], ptitle: '', day: '' }] };
   }
   function pageOf(e) {
     const saved = loadPages()[e.id] || (e.tempId && loadPages()[e.tempId]);
@@ -226,11 +229,72 @@
     const meta = page.meta || {};
     const on = page.head === true || (page.head !== false && meta.start);
     if (!on) return '';
-    const iso = meta.start || page.date || '';
+    const iso = page.day || meta.start || page.date || '';
     const left = iso ? `${MONTHS[Number(iso.slice(5, 7)) - 1]} '${iso.slice(2, 4)}` : '';
-    const title = meta.title || page.title || 'DIARY';
+    // 노트의 장은 그 장의 제목(ptitle)만 쓴다 — 노트 제목은 표지에. 예전 노트(ptitle 없음)는 노트 제목을 그대로
+    const title = page.ptitle !== undefined ? page.ptitle : (meta.title || page.title || 'DIARY');
     return `<div class="rec-page__head" aria-hidden="true"><span>${esc(left)}</span><b>${esc(title)}</b><span>@steppY</span></div>`;
   }
+  /* ---- 노트 표지 ---- */
+  const COVERS = [
+    { key: 'navy', label: '남색', bg: '#24344D', ink: '#F6F1E6' },
+    { key: 'cream', label: '크림', bg: '#F4EDDC', ink: '#24344D' },
+    { key: 'sky', label: '하늘', bg: '#CBDDEF', ink: '#24344D' },
+    { key: 'sage', label: '세이지', bg: '#CAD6BD', ink: '#2F3D2A' },
+    { key: 'pink', label: '핑크', bg: '#F2D3D8', ink: '#5A2430' },
+    { key: 'kraft', label: '크라프트', bg: '#C9A97E', ink: '#3A2A16' }
+  ];
+  // 표지가 없는 노트(color 'none', 표지를 고르기 전에 만든 옛 노트 포함)는 첫 장이 곧 표지다
+  const coverOf = (book) => (book && book.cover) || { color: 'none' };
+  const hasCover = (book) => { const cv = coverOf(book); return cv.color !== 'none' && !(cv.color === 'photo' && !cv.img); };
+  /** 표지 한 장 — 왼쪽 책등, 가운데 노트 제목, 아래 날짜. 사진 표지는 사진 위에 제목 띠 */
+  function coverHtml(book, meta, extraClass) {
+    const cv = coverOf(book);
+    // 표지 없음 — 고르는 창의 미리보기에서만 쓴다(목록·보기는 hasCover로 갈라 첫 장을 보여 준다)
+    if (cv.color === 'none') return `<div class="rec-cover is-none${extraClass ? ' ' + extraClass : ''}"><span class="rec-cover__none">표지 없음<small>첫 장이 표지가 돼요</small></span></div>`;
+    const c = COVERS.find(x => x.key === cv.color) || COVERS[0];
+    const photo = cv.color === 'photo' && cv.img;
+    const style = photo ? `background-image:url('${cv.img}')` : `--cv-bg:${c.bg};--cv-ink:${c.ink}`;
+    // 표지에는 제목 라벨을 붙이지 않는다(색·사진과 steppY만). 제목은 읽어 주기용으로만 둔다
+    const label = (meta && meta.title) || 'My Diary';
+    return `
+      <div class="rec-cover${photo ? ' is-photo' : ''}${extraClass ? ' ' + extraClass : ''}" style="${style}" role="img" aria-label="${esc(label)} 표지">
+        <span class="rec-cover__spine" aria-hidden="true"></span>
+        <span class="rec-cover__brand" aria-hidden="true">steppY</span>
+      </div>`;
+  }
+  /** 표지 고르기 칸(만들기 창·꾸미기 '표지' 창이 같이 쓴다). 사진 칸은 고른 사진이 있으면 그 사진으로 */
+  function coverPickHtml(cv) {
+    const on = (k) => cv.color === k;
+    return `<div class="rec-covers" role="radiogroup" aria-label="표지">
+      <button type="button" class="rec-covers__sw is-none${on('none') ? ' is-on' : ''}" data-cover="none" role="radio" aria-checked="${on('none')}" aria-label="표지 없음"><span aria-hidden="true">없음</span></button>
+      ${COVERS.map(c => `<button type="button" class="rec-covers__sw${on(c.key) ? ' is-on' : ''}" data-cover="${c.key}" role="radio" aria-checked="${on(c.key)}" aria-label="${c.label} 표지" style="--cv-bg:${c.bg};--cv-ink:${c.ink}"></button>`).join('')}
+      <button type="button" class="rec-covers__sw is-photo${on('photo') ? ' is-on' : ''}" data-cover="photo" role="radio" aria-checked="${on('photo')}" aria-label="사진 표지"${cv.img ? ` style="background-image:url('${cv.img}')"` : ''}>${cv.img ? '' : '<span aria-hidden="true">＋<br>사진</span>'}</button>
+    </div>`;
+  }
+  /** 표지 칸 누르기 처리 — 사진은 앨범에서 하나 골라 긴 변 900px로 줄인다. 바뀌면 onChange(cv) */
+  function wireCoverPick(host, cv, onChange) {
+    const file = document.createElement('input');
+    file.type = 'file'; file.accept = 'image/*'; file.hidden = true;
+    host.appendChild(file);
+    file.addEventListener('change', async () => {
+      const f = file.files && file.files[0]; file.value = '';
+      if (!f) return;
+      try {
+        let ready = f;
+        if (window.HeicFix) ready = await HeicFix.prepare(f);
+        const { data } = await shrink(ready, 900);
+        cv.color = 'photo'; cv.img = data; onChange(cv);
+      } catch (e) { toast('읽지 못한 사진이에요. JPG·PNG로 다시 골라 주세요.'); }
+    });
+    host.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-cover]');
+      if (!b) return;
+      if (b.dataset.cover === 'photo') { if (cv.img && cv.color !== 'photo') { cv.color = 'photo'; onChange(cv); } else file.click(); return; }
+      cv.color = b.dataset.cover; onChange(cv);
+    });
+  }
+
   function pageHtml(page, extraClass) {
     const bgStyle = page.bg === 'upload' && page.bgImg ? ` style="background-image:url('${page.bgImg}')"` : '';
     return `
@@ -661,20 +725,44 @@
     }
     renderRecap();
   }
-  /** 첫 화면 Recap 카드 — 최근에 간 도시 사진을 겹쳐 보여 준다 */
+  /** 첫 화면 Recap 카드 — 오른쪽에 반쯤 걸친 작은 지구본에 다닌 도시마다 발자국(paintRecapCard 가 그린다) */
   function recapCardHtml(c) {
     ctx = c;
     const stops = routeStops(c);
-    const thumbs = stops.slice(-3).reverse().map(s => s.cover);
     return `
       <button type="button" class="rec-recapcard" data-recap="route" aria-label="여행 경로 열기">
         <span class="rec-recapcard__text">
           <b class="rec-recapcard__title">my steps !</b>
-          <small>${stops.length ? esc(routeSummary(stops).text) : '사진에 위치를 남기면 경로가 그려져요.'}</small>
+          <small>${stops.length ? esc(routeSummary(stops).text) : '첫 발자국을 남겨 보세요'}</small>
         </span>
-        <span class="rec-recapcard__thumbs" aria-hidden="true">${thumbs.map((u, i) => `<img src="${esc(u)}" alt="" style="--i:${i}" draggable="false">`).join('')}</span>
-        <span class="rec-recapcard__arrow" aria-hidden="true">→</span>
+        <span class="rec-recapcard__globe" aria-hidden="true"><canvas></canvas></span>
+        ${stepTrailHtml()}
       </button>`;
+  }
+  /** 지구본 위를 1시 방향으로 걸어가는 발자국 — 아주 천천히 한 걸음씩 찍히고 먼저 찍힌 것부터 사라진다(css rec-step) */
+  function stepTrailHtml() {
+    const N = 6, GAP = 12, ANG = 30;                 // 걸음 수, 걸음 간격(px), 위에서 오른쪽으로 기운 각도
+    const a = ANG * Math.PI / 180, ux = Math.sin(a), uy = -Math.cos(a);
+    const foot = '<svg viewBox="0 0 10 14" width="8" height="11"><ellipse cx="5" cy="9" rx="3.2" ry="4.6"/><circle cx="2.2" cy="2.9" r="1.25"/><circle cx="4.3" cy="1.7" r="1.05"/><circle cx="6.3" cy="1.9" r="0.95"/><circle cx="8" cy="3.1" r="0.85"/></svg>';
+    let out = '';
+    for (let k = 0; k < N; k++) {
+      const side = k % 2 ? 1 : -1;                  // 왼발·오른발 번갈아 옆으로 조금 비껴 디딘다
+      const x = ux * GAP * k + Math.cos(a) * side * 3.5;
+      const y = uy * GAP * k + Math.sin(a) * side * 3.5;
+      out += `<i style="--k:${k};left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;transform:rotate(${ANG}deg)${side > 0 ? ' scaleX(-1)' : ''}">${foot}</i>`;
+    }
+    return `<span class="rec-steps" aria-hidden="true">${out}</span>`;
+  }
+  /** 카드의 지구본 그리기. 좌표를 모르는 도시가 있으면 도시 목록을 불러온 뒤 한 번 더 그린다 */
+  function paintRecapCard(slot, c) {
+    ctx = c;
+    const canvas = slot && slot.querySelector('.rec-recapcard__globe canvas');
+    if (!canvas || typeof MiniGlobe === 'undefined') return;
+    const stops = routeStops(c);
+    const pts = () => stops.map(s => cityCoord(s.key, s.country)).filter(Boolean);
+    // 발자국은 글자 쪽에서 걸어가는 움직임으로 그리므로 지구본에는 찍지 않는다(가운데만 다닌 곳 쪽으로 돌린다)
+    MiniGlobe.draw(canvas, pts(), { feet: false });
+    if (needCityList(stops)) NearestCity.load().then(() => { if (canvas.isConnected) MiniGlobe.draw(canvas, pts(), { feet: false }); }).catch(() => {});
   }
 
   /* ------------------------------------------------------------ 폴더 고르기(+ 폴더에 담기) */
@@ -731,7 +819,9 @@
     if (isDiaryKey(entry.id)) {
       const saved = loadPages()[entry.id];
       ed.book = saved ? toBook(JSON.parse(JSON.stringify(saved))) : newBook(entry);
-      ed.page = sheetView(ed.book, 0);
+      if (!saved && entry.cover) ed.book.cover = entry.cover;   // 만들기 창에서 고른 표지
+      ed.cur = Math.max(0, Math.min(ed.book.sheets.length - 1, entry.sheetAt || 0));   // 보던 장에서 바로 고친다
+      ed.page = sheetView(ed.book, ed.cur);
     } else ed.page = pageOf(entry);
     if (entry.meta) ed.page.meta = Object.assign({}, entry.meta);   // 다이어리 제목·기간을 페이지와 함께 저장
     if (entry.date) ed.page.date = entry.date;
@@ -745,7 +835,8 @@
         </div>
         <button type="button" class="rec-etop__save" data-save>저장</button>
       </div>
-      ${ed.book ? '<div class="rec-esheets" id="recEdSheets"></div>' : ''}
+      ${ed.book ? `<div class="rec-esheets" id="recEdSheets"></div>
+      <label class="rec-eptitle"><span>이 장 제목</span><input type="text" id="recEdPTitle" maxlength="24" placeholder="예: 첫 수업, 에펠탑" autocomplete="off"></label>` : ''}
       <div class="rec-ecanvas"><div class="rec-ecanvas__page" id="recEdPage"></div></div>
       <div class="rec-etools">
         <div class="rec-etools__row">${TOOLS.map(t => `
@@ -763,6 +854,12 @@
     el.addEventListener('click', onEditorClick);
     el.querySelector('#recEdFile').addEventListener('change', onFile);
     wireCanvas(el.querySelector('#recEdPage'));
+    const pt = el.querySelector('#recEdPTitle');
+    if (pt) {
+      // 장 제목 — 치는 대로 장 맨 위 머리말에 보이고, 다 쓰고 나가면(change) 되돌리기 기록에 남긴다
+      pt.addEventListener('input', () => { if (!ed) return; ed.page.ptitle = pt.value.trim(); if (ed.page.head === false) ed.page.head = true; drawPageOnly(); });
+      pt.addEventListener('change', () => { if (ed) pushHist(); });
+    }
   }
 
   /** 지금 고치는 장(ed.page)을 노트에 되돌려 적는다 — 노래·제목처럼 노트 전체 값은 노트로 */
@@ -790,6 +887,7 @@
       <button type="button" data-sheet-go="-1" aria-label="앞 장" ${ed.cur <= 0 ? 'disabled' : ''}>‹</button>
       <span class="rec-esheets__n">${ed.cur + 1} / ${n}</span>
       <button type="button" data-sheet-go="1" aria-label="다음 장" ${ed.cur >= n - 1 ? 'disabled' : ''}>›</button>
+      <button type="button" class="rec-esheets__act" data-cover-edit>표지</button>
       <button type="button" class="rec-esheets__act" data-sheet-add>+ 장 추가</button>
       ${n > 1 ? '<button type="button" class="rec-esheets__act" data-sheet-del>이 장 지우기</button>' : ''}`;
   }
@@ -819,10 +917,57 @@
   }
 
   function drawEditor() {
+    drawPageOnly();
+    drawSheetBar();
+    const pt = ed.el.querySelector('#recEdPTitle');
+    if (pt && document.activeElement !== pt) pt.value = ed.page.ptitle || '';
+  }
+  function drawPageOnly() {
     const host = ed.el.querySelector('#recEdPage');
     host.innerHTML = pageHtml(ed.page, 'is-editing') + '<span class="rec-guide" aria-hidden="true"></span>';
     if (ed.sel) markSelected();
-    drawSheetBar();
+  }
+  /** 표지·노트 제목 고치기 — 작은 창. 완료를 누르면 노트에 적고 되돌리기 기록에 남긴다 */
+  function editCover() {
+    const meta = ed.page.meta || (ed.page.meta = {});
+    const cv = Object.assign({}, coverOf(ed.page));
+    const wrap = document.createElement('div');
+    wrap.className = 'arc-sheet rec-coversheet';
+    wrap.innerHTML = `
+      <div class="arc-sheet__scrim" data-cv-close></div>
+      <div class="arc-sheet__panel" role="dialog" aria-label="표지 고치기">
+        <div class="arc-sheet__grip"></div>
+        <div class="rec-coversheet__body">
+          <div class="rec-coversheet__preview" data-cv-preview></div>
+          <div class="rec-coversheet__side">
+            <label class="rec-dnew__field"><span>노트 제목</span><input type="text" data-cv-title maxlength="30" value="${esc(meta.title || '')}" placeholder="예: 파리 여행" autocomplete="off"></label>
+            <div class="rec-dnew__field"><span>표지</span><div data-cv-pick></div></div>
+          </div>
+        </div>
+        <button type="button" class="rec-dnew__go" data-cv-done>완료</button>
+      </div>`;
+    document.body.appendChild(wrap);
+    requestAnimationFrame(() => wrap.classList.add('is-on'));
+    const titleIn = wrap.querySelector('[data-cv-title]');
+    const paint = () => {
+      wrap.querySelector('[data-cv-preview]').innerHTML = coverHtml({ cover: cv }, Object.assign({}, meta, { title: titleIn.value.trim() }));
+      wrap.querySelector('[data-cv-pick]').innerHTML = coverPickHtml(cv);
+    };
+    paint();
+    titleIn.addEventListener('input', paint);
+    wireCoverPick(wrap.querySelector('[data-cv-pick]'), cv, paint);
+    const close = () => { wrap.classList.remove('is-on'); setTimeout(() => wrap.remove(), 300); };
+    wrap.addEventListener('click', (ev) => {
+      if (ev.target.closest('[data-cv-close]')) { close(); return; }
+      if (ev.target.closest('[data-cv-done]')) {
+        if (!ed) { close(); return; }
+        ed.page.meta = Object.assign({}, meta, { title: titleIn.value.trim() });
+        ed.page.cover = cv.color === 'photo' && !cv.img ? { color: 'navy' } : cv;
+        if (ed.entry.meta) ed.entry.meta.title = ed.page.meta.title;
+        pushHist(); drawEditor();
+        close();
+      }
+    });
   }
   function markSelected() {
     const host = ed.el.querySelector('#recEdPage');
@@ -1007,9 +1152,10 @@
     }
     const sg = t.closest('[data-sheet-go]');
     if (sg) { goSheet(ed.cur + Number(sg.dataset.sheetGo)); return; }
+    if (t.closest('[data-cover-edit]')) { editCover(); return; }
     if (t.closest('[data-sheet-add]')) {
       commitSheet();
-      ed.book.sheets.splice(ed.cur + 1, 0, { bg: ed.page.bg || 'cream', bgImg: ed.page.bgImg || '', items: [] });
+      ed.book.sheets.splice(ed.cur + 1, 0, { bg: ed.page.bg || 'cream', bgImg: ed.page.bgImg || '', items: [], ptitle: '', day: ed.page.day || '' });
       goSheet(ed.cur + 1); pushHist();
       toast(`${ed.cur + 1}쪽을 새로 넣었어요`);
       return;
@@ -1497,7 +1643,8 @@
   function diaryThumbHtml(c, d) {
     ctx = c;
     const book = toBook(JSON.parse(JSON.stringify(d.page)));
-    return pageHtml(sheetView(book, 0), 'rec-page--thumb');
+    // 목록에서는 노트 표지로, 표지가 없으면 첫 장으로 보인다
+    return hasCover(book) ? coverHtml(book, d.meta, 'rec-cover--thumb') : pageHtml(sheetView(book, 0), 'rec-page--thumb');
   }
 
   /** 새 다이어리 — 제목을 받고, 사진은 두 가지 중 하나로 채운다:
@@ -1520,9 +1667,16 @@
     el.innerHTML = headHtml('다이어리 만들기', '') + `
       <div class="rec-layer__body">
         <form class="rec-dnew" id="recDNew">
-          <label class="rec-dnew__field"><span>제목</span>
-            <input type="text" name="title" maxlength="30" placeholder="예: 파리 여행, 첫 수업 날, 생일" autocomplete="off">
-          </label>
+          <div class="rec-dnew__cover">
+            <div class="rec-dnew__coverprev" id="recDCover"></div>
+            <div class="rec-dnew__coverside">
+              <label class="rec-dnew__field"><span>노트 제목</span>
+                <input type="text" name="title" maxlength="30" placeholder="예: 파리 여행" autocomplete="off">
+              </label>
+              <div class="rec-dnew__field"><span>표지</span><div id="recDCoverPick"></div></div>
+            </div>
+          </div>
+          <p class="rec-dnew__hint">장마다 붙는 제목은 꾸미기에서 따로 적을 수 있어요.</p>
           <div class="rec-dnew__field"><span>사진 넣기</span>
             <div class="rec-chips rec-dnew__mode" role="group" aria-label="사진을 넣는 방법">
               <button type="button" class="rec-chip is-on" data-source="date" aria-pressed="true">날짜로</button>
@@ -1552,6 +1706,15 @@
         </form>
       </div>`;
     const form = el.querySelector('#recDNew');
+    // 표지 — 고르는 대로 왼쪽 미리보기가 바뀐다
+    const cv = { color: 'navy' };
+    const paintCover = () => {
+      el.querySelector('#recDCover').innerHTML = coverHtml({ cover: cv }, { title: form.elements.title.value.trim(), start: today });
+      el.querySelector('#recDCoverPick').innerHTML = coverPickHtml(cv);
+    };
+    paintCover();
+    form.elements.title.addEventListener('input', paintCover);
+    wireCoverPick(el.querySelector('#recDCoverPick'), cv, paintCover);
     const drawPick = () => {
       const grid = el.querySelector('#recDPick');
       const list = withPhotos();
@@ -1638,6 +1801,7 @@
         const end = mode === 'range' ? (form.elements.end.value || start) : start;
         entry = rangeEntry(c, key, { title, start, end: end < start ? start : end });
       }
+      entry.cover = cv.color === 'photo' && !cv.img ? { color: 'navy' } : Object.assign({}, cv);
       document.removeEventListener('record:photos', onPhotos);
       closeLayer(el);
       openEditor(entry, onSaved);
@@ -1669,12 +1833,17 @@
     ctx = c;
     if (!loadPages()[key]) return;
     const el = openLayer('rec-diaryview', '다이어리');
+    // 표지가 있으면 0번 = 표지, 1번부터 장. 열면 표지부터 보이고 넘기면 첫 장. 표지가 없으면 0번이 첫 장
     let at = 0, book = null, flipping = false;
+    const off = () => hasCover(book) ? 1 : 0;
+    const total = () => book.sheets.length + off();
+    const viewHtml = (i) => i < off() ? coverHtml(book, metaOf(key, loadPages()[key] || book)) : pageHtml(sheetView(book, i - off()));
+    const navLabel = () => at < off() ? '표지' : `${at - off() + 1} / ${book.sheets.length}`;
     const draw = () => {
       const pg = loadPages()[key];
       if (!pg) return null;
       book = toBook(JSON.parse(JSON.stringify(pg)));
-      at = Math.min(at, book.sheets.length - 1);
+      at = Math.min(at, total() - 1);
       const meta = metaOf(key, pg);
       const sg = pg.song;
       el.innerHTML = headHtml('Diary', '<button type="button" class="rec-top__action rec-top__action--edit" data-edit-day aria-label="수정하기"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg></button>') + `
@@ -1694,13 +1863,13 @@
           </div>
           <div class="rec-book" data-book>
             <div class="rec-book__stage rec-diaryview__page" data-book-stage>
-              <div class="rec-book__sheet" data-book-sheet>${pageHtml(sheetView(book, at))}</div>
+              <div class="rec-book__sheet" data-book-sheet>${viewHtml(at)}</div>
             </div>
-            ${book.sheets.length > 1 ? `<div class="rec-book__nav">
+            <div class="rec-book__nav"${total() > 1 ? '' : ' hidden'}>
               <button type="button" data-flip="-1" aria-label="앞 장" ${at <= 0 ? 'disabled' : ''}>‹</button>
-              <span data-book-n>${at + 1} / ${book.sheets.length}</span>
-              <button type="button" data-flip="1" aria-label="다음 장" ${at >= book.sheets.length - 1 ? 'disabled' : ''}>›</button>
-            </div>` : ''}
+              <span data-book-n>${navLabel()}</span>
+              <button type="button" data-flip="1" aria-label="다음 장" ${at >= total() - 1 ? 'disabled' : ''}>›</button>
+            </div>
           </div>
           <button type="button" class="rec-diaryview__del" data-del-diary>이 다이어리 지우기</button>
         </div>`;
@@ -1723,13 +1892,13 @@
     play(draw());
     /* 장 넘기기 — 옆으로 민다. 다음 장: 지금 장이 왼쪽으로 빠지고 다음 장이 오른쪽에서 들어온다 / 앞 장: 반대 */
     const syncNav = () => {
-      const n = el.querySelector('[data-book-n]'); if (n) n.textContent = `${at + 1} / ${book.sheets.length}`;
+      const n = el.querySelector('[data-book-n]'); if (n) n.textContent = navLabel();
       const p = el.querySelector('[data-flip="-1"]'), q = el.querySelector('[data-flip="1"]');
-      if (p) p.disabled = at <= 0; if (q) q.disabled = at >= book.sheets.length - 1;
+      if (p) p.disabled = at <= 0; if (q) q.disabled = at >= total() - 1;
     };
     const flip = (dir) => {
       const to = at + dir;
-      if (flipping || !book || to < 0 || to >= book.sheets.length) return;
+      if (flipping || !book || to < 0 || to >= total()) return;
       const stage = el.querySelector('[data-book-stage]');
       const base = el.querySelector('[data-book-sheet]');
       if (!stage || !base) return;
@@ -1738,7 +1907,7 @@
       out.className = 'rec-book__out';
       out.innerHTML = base.innerHTML;          // 지금 장을 위에 얹어 밀어낸다
       stage.appendChild(out);
-      base.innerHTML = pageHtml(sheetView(book, to));
+      base.innerHTML = viewHtml(to);
       const off = (d) => `translateX(calc(${d * 100}% + ${d * 16}px))`;
       base.style.transition = 'none';
       base.style.transform = off(dir);
@@ -1820,10 +1989,10 @@
       if (ev.target.closest('[data-edit-day]')) {
         stopDiarySong(); setPlaying(false);
         const pg = loadPages()[key];
-        openEditor(rangeEntry(c, key, metaOf(key, pg)), () => { draw(); if (onChange) onChange(); });
+        openEditor(Object.assign(rangeEntry(c, key, metaOf(key, pg)), { sheetAt: Math.max(0, at - off()) }), () => { draw(); if (onChange) onChange(); });
       }
     });
   }
 
-  global.RecordV2 = { openStorage, openFolder, openCalendar, openRecap, recapCardHtml, chooseFolder, listDiaries, diaryThumbHtml, createDiary, openDiary, rangeLabel };
+  global.RecordV2 = { openStorage, openFolder, openCalendar, openRecap, recapCardHtml, paintRecapCard, chooseFolder, listDiaries, diaryThumbHtml, createDiary, openDiary, rangeLabel };
 })(window);

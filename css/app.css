@@ -1872,11 +1872,11 @@ body[data-page="prepare"] .leg-card {
 .auth__legal { margin-top: var(--space-4); text-align: center; font-size: var(--fs-micro); color: var(--ink-400); }
 .auth__legal a { color: var(--ink-600); text-decoration: underline; }
 /* 회원가입 — 참고 정보라 본인이 꼭 확인해야 한다는 안내. 폼에서 가장 먼저 눈에 띄게 경고색 상자로 */
-.auth__verify { margin: 4px 0 6px; padding: 12px 14px; border-radius: 14px; background: #FFFAEB; border: 1px solid #F2DDA4; color: #5A4512; font-size: 12px; line-height: 1.55; word-break: keep-all; }
+.auth__verify { margin: 4px 0 6px; padding: 12px 14px; border-radius: 14px; background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn-text); font-size: 12px; line-height: 1.55; word-break: keep-all; }
 .auth__verify[hidden] { display: none; }
-.auth__verify-title { margin: 0 0 5px; font-size: 14px; font-weight: 800; color: #3E2E05; }
+.auth__verify-title { margin: 0 0 5px; font-size: 14px; font-weight: 800; color: var(--warn-ink); }
 .auth__verify p + p { margin-top: 4px; }
-.auth__verify strong { color: #3E2E05; }
+.auth__verify strong { color: var(--warn-ink); }
 /* 회원가입 동의 목록 — 전체 동의 / [필수] / [선택]. 항목마다 따로 체크하고, 보기는 오른쪽 끝 */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .auth__consents { margin: 2px 0 4px; padding: 4px 14px 12px; border: 1px solid var(--line-200); border-radius: 14px; background: var(--cloud-0); }

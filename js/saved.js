@@ -5,8 +5,9 @@
  * 최대 25개, 순서대로, 한 언어권만, 학교마다 지원 학과·파견 기간. 석차 순으로 이 표를
  * 위에서부터 내려가며 한 곳에 배정된다. 순서를 바꾸고 학과·기간을 적는 곳이 여기다.
  *
- * 비교 대상은 최대 세 곳이다. 1~3지망을 먼저 채우고, 자리가 남으면 즐겨찾기(하트)한
- * 학교로 채운다 — 지망을 아직 안 정한 사람도 하트만 눌러 두면 비교표가 생긴다.
+ * 흐름(2026-12-03): 학교 찾기에서는 하트(즐겨찾기)로만 담는다 → 여기 '즐겨찾기한 학교'에서
+ * [희망대학표에 담기] → 희망대학표에서 순서를 정하면 1~3지망을 나란히 비교한다.
+ * 비교 대상은 최대 세 곳이다. 1~3지망을 먼저 채우고, 자리가 남으면 즐겨찾기한 학교로 채운다.
  * (예전에는 아래에 D-Day 체크리스트도 있었다 — 홈의 할 일과 같은 목록이라 뺐다.)
  */
 (function () {
@@ -28,7 +29,7 @@
     (AppState.load().favorites || []).forEach((id) => {
       if (picked.length >= 3 || picked.some((p) => p.school.id === id)) return;
       const school = MOCK.schools.find((s) => s.id === id);
-      if (school) picked.push({ school, tag: '찜' });
+      if (school) picked.push({ school, tag: '♥ 즐겨찾기' });
     });
     return picked;
   }
@@ -54,10 +55,10 @@
     const picked = pickSchools();
     if (!picked.length) {
       compareMount.innerHTML = `
-        <div class="saved__head"><h2>관심 학교 1:1 비교</h2></div>
+        <div class="saved__head"><h2>1~3지망 비교</h2></div>
         <div class="saved-empty">
-          <p class="saved-empty__title">아직 찜한 학교가 없어요</p>
-          <p class="saved-empty__sub">학교 찾기에서 하트를 누르거나 희망대학표에 담으면<br>여기서 나란히 비교할 수 있어요.</p>
+          <p class="saved-empty__title">아직 비교할 학교가 없어요</p>
+          <p class="saved-empty__sub">즐겨찾기한 학교를 희망대학표에 담으면<br>1~3지망을 여기서 나란히 비교할 수 있어요.</p>
           <a class="btn btn--accent saved-empty__btn" href="search.html">학교 찾기</a>
         </div>`;
       return;
@@ -100,6 +101,7 @@
     }).join('');
 
     compareMount.innerHTML = `
+      <div class="saved__head"><h2>1~3지망 비교</h2></div>
       <div class="compare card">
         <div class="compare__row compare__row--head" ${cols}>
           <span></span>
@@ -117,7 +119,7 @@
         </div>
         ${body}
       </div>
-      ${schools.length < 2 ? '<p class="saved__note">한 곳만 더 찜하면 나란히 비교할 수 있어요 · <a href="search.html">학교 찾기</a></p>' : ''}`;
+      ${schools.length < 2 ? '<p class="saved__note">한 곳만 더 희망대학표에 담으면 나란히 비교할 수 있어요 · <a href="search.html">학교 찾기</a></p>' : ''}`;
 
     fitLogosIn(compareMount, '.compare__logo img', { maxW: 100, maxH: 100, area: 70 * 70, unit: '%' });
     compareMount.querySelectorAll('[data-open-school]').forEach((el) => {
@@ -148,16 +150,18 @@
 
     if (!schools.length) {
       favsMount.innerHTML = `
-        <div class="saved__head"><h2>찜한 학교</h2></div>
+        <div class="saved__head"><h2>즐겨찾기한 학교</h2></div>
         <div class="saved-empty">
-          <p class="saved-empty__title">희망대학표 말고 찜한 학교가 없어요</p>
+          <p class="saved-empty__title">${ranked.size ? '즐겨찾기한 학교를 모두 희망대학표에 담았어요' : '아직 즐겨찾기한 학교가 없어요'}</p>
+          <p class="saved-empty__sub">학교 찾기에서 ♡를 눌러 모아 두고, 여기서 희망대학표에 담아요.</p>
           <a class="btn btn--accent saved-empty__btn" href="search.html">학교 찾기</a>
         </div>`;
       return;
     }
 
     favsMount.innerHTML = `
-      <div class="saved__head"><h2>찜한 학교</h2><span class="saved__meta">${schools.length}곳</span></div>
+      <div class="saved__head"><h2>즐겨찾기한 학교</h2><span class="saved__meta">${schools.length}곳</span></div>
+      <p class="wish-note">마음에 드는 학교를 희망대학표에 담으면 아래에서 1~3지망을 정하고 비교할 수 있어요.</p>
       <ul class="fav-list card">
         ${schools.map((sc) => {
           const logo = typeof SCHOOL_LOGOS !== 'undefined' && SCHOOL_LOGOS[sc.id];
@@ -172,6 +176,7 @@
                 <span class="fav-row__meta">${countryFlag(sc.countryEn)} ${esc(sc.country)}</span>
               </span>
             </button>
+            <button type="button" class="fav-row__add" data-wish-add="${sc.id}" aria-label="${esc(sc.name)} 희망대학표에 담기">+ 희망대학표</button>
           </li>`;
         }).join('')}
       </ul>`;
@@ -179,6 +184,21 @@
     fitLogosIn(favsMount, '.fav-row__logo img', { maxW: 100, maxH: 100, area: 70 * 70, unit: '%' });
     favsMount.querySelectorAll('[data-open-school]').forEach((el) => {
       el.addEventListener('click', () => openSchoolModal(el.dataset.openSchool, { onChange: renderAll }));
+    });
+    favsMount.querySelectorAll('[data-wish-add]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const id = el.dataset.wishAdd;
+        const res = AppState.addToWishlist(id);
+        if (!res.ok) {
+          const track = (AppState.profile.exchangeTerm || {}).track;
+          showToast(res.reason === 'full' ? `희망대학표는 ${OIA.WISHLIST_MAX}개까지 쓸 수 있어요`
+            : res.reason === 'track' ? `${OIA.trackLabel(track)} 전형이라 이 학교는 담을 수 없어요` : '이미 담은 학교예요');
+          return;
+        }
+        showToast(`희망대학표 ${res.rank}순위로 담았어요`);
+        if (typeof trackEvent === 'function') trackEvent('wishlist_rank_select', { schoolId: id, rank: res.rank, from: 'picks_fav' });
+        renderAll();
+      });
     });
   }
 
@@ -263,7 +283,7 @@
       wishMount.innerHTML = head + `
         <div class="saved-empty">
           <p class="saved-empty__title">아직 담은 학교가 없어요</p>
-          <p class="saved-empty__sub">위에서 학교를 바로 추가하거나,<br>학교 상세 아래 장바구니를 눌러 담아요.<br>1·2·3지망 순서는 여기서 정해요.</p>
+          <p class="saved-empty__sub">위 즐겨찾기한 학교에서 [+ 희망대학표]를 누르거나<br>학교 이름으로 바로 추가해요. 1·2·3지망 순서는 여기서 정해요.</p>
           <a class="btn btn--accent saved-empty__btn" href="search.html">학교 찾기</a>
         </div>`;
       wireWishAdd(track, list);
