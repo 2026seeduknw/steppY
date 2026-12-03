@@ -2,7 +2,7 @@
  * F5. 학점 인정 — "학점인정 과목 찾기"(course_matches) / "전공 매칭 찾기"(major_matches)
  * 두 모드를 한 페이지에서 토글로 전환한다. 예전엔 전공 매칭이 major-matching.html이라는
  * 별도 페이지였는데, 홈 배너 자리를 다른 용도로 바꾸면서 이 페이지 안의 모드 버튼으로
- * 진입하도록 옮겼다(major-matching.html 자체는 그대로 남아있음).
+ * 진입하도록 옮겼다(major-matching.html은 2026-12-03에 지웠다).
  */
 (function () {
   AppState.load();
@@ -799,7 +799,7 @@
 
   document.getElementById('runMatchBtn').addEventListener('click', runQuery);
 
-  // 홈 바로가기(전공 매칭 카드)는 credits.html?mode=major 로 들어온다
+  // credits.html?mode=major 로 들어오면 전공 매칭부터 연다(홈 바로가기는 이제 과목 찾기로 들어온다)
   if (new URLSearchParams(location.search).get('mode') === 'major') mode = 'major';
 
   applyModeUI();
