@@ -123,9 +123,7 @@
         location.replace('home.html');
         return;
       }
-      const { needsConfirmation } = await Auth.signUp(email, password, name, {
-        location: !!fd.get('agree_location')
-      });
+      const { needsConfirmation } = await Auth.signUp(email, password, name);
       // 세션이 바로 생기면(이메일 확인 꺼진 프로젝트) 온보딩부터 보여준다.
       // 확인 메일이 필요한 경우는 첫 로그인 때 layout.js의 가드가 잡는다.
       if (needsConfirmation) {

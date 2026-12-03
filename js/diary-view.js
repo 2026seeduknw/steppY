@@ -1174,7 +1174,7 @@
    * 시각이 없으면 파일 수정 시각(방금 찍은 것처럼 지금과 같으면 모르는 걸로 친다)을 쓴다.
    */
   async function readPhotoMeta(file) {
-    let meta = { takenAt: null, gps: null };
+    let meta = { takenAt: null };
     try { meta = parseExif(new DataView(await file.slice(0, 524288).arrayBuffer())) || meta; }
     catch (e) { /* EXIF가 없거나 깨졌으면 아래로 */ }
     if (!(meta.takenAt && !isNaN(meta.takenAt)) && file.lastModified && Math.abs(Date.now() - file.lastModified) > 60000) {
@@ -1213,71 +1213,12 @@
     };
     const toDate = (str) => { const m = /^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/.exec(str); return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : null; };
     const ifd0 = tiff + u32(tiff + 4);
-    let takenAt = null, gps = null;
+    let takenAt = null;
     const exifPtr = find(ifd0, 0x8769);
     if (exifPtr) { const e = find(tiff + u32(exifPtr.val), 0x9003) || find(tiff + u32(exifPtr.val), 0x9004); if (e) takenAt = toDate(text(e)); }
     if (!takenAt) { const e0 = find(ifd0, 0x0132); if (e0) takenAt = toDate(text(e0)); }
-    const gpsPtr = find(ifd0, 0x8825);
-    if (gpsPtr) {
-      try {
-        const g = tiff + u32(gpsPtr.val);
-        const latRef = find(g, 1), lat = find(g, 2), lngRef = find(g, 3), lng = find(g, 4);
-        if (lat && lng) {
-          const dms = (r) => r[0] + (r[1] || 0) / 60 + (r[2] || 0) / 3600;
-          let la = dms(rationals(lat)), lo = dms(rationals(lng));
-          if (latRef && String.fromCharCode(dv.getUint8(latRef.val)) === 'S') la = -la;
-          if (lngRef && String.fromCharCode(dv.getUint8(lngRef.val)) === 'W') lo = -lo;
-          if (isFinite(la) && isFinite(lo) && (la || lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180) gps = { lat: la, lng: lo };
-        }
-      } catch (e) { /* 위치 칸이 깨졌으면 위치 없이 */ }
-    }
-    return { takenAt, gps };
-  }
-
-  /**
-   * 앱(iOS)의 사진 고르기 — ios/App/App/PhotoPickerPlugin.swift.
-   * 웹 사진 창(<input type="file">)으로 고르면 iOS가 촬영 위치(GPS)를 지우고 넘겨줄 때가 있어서,
-   * 앱에서는 사진 보관함 권한을 받아 사진 앱에 저장된 촬영 위치·시각을 직접 읽는다.
-   * 권한을 거부해도 사진은 고를 수 있고, 그때는 파일 안에 남은 정보만 쓴다(없으면 위치 없음).
-   * 웹에서는 null — 원래대로 파일 창을 연다.
-   */
-  function nativePhotoPicker() {
-    const cap = window.Capacitor;
-    if (!cap || !cap.isNativePlatform || !cap.isNativePlatform()) return null;
-    return (cap.Plugins && cap.Plugins.PhotoPicker) || null;
-  }
-
-  let nativePicking = false;
-  async function pickPhotosNative(picker, scrim) {
-    if (nativePicking) return;
-    nativePicking = true;
-    try {
-      const left = AppState.freePhotoUploadsLeft();
-      const { photos } = await picker.pick({ limit: Number.isFinite(left) ? left : 0 });
-      const stamped = await Promise.all((photos || []).map(async (p) => {
-        const res = await fetch(window.Capacitor.convertFileSrc(p.path));
-        const blob = await res.blob();
-        const file = new File([blob], p.name || 'photo.jpg', { type: p.mimeType || blob.type || 'image/jpeg' });
-        const fromFile = await readPhotoMeta(file);
-        return {
-          f: file,
-          m: {
-            // 시각은 파일 EXIF(찍은 곳의 벽시계 시각)를 먼저 쓴다. 보관함의 creationDate는 절대 시각이라
-            // 기기 시간대로 바뀌면서 해외에서 찍은 사진의 날짜가 하루 밀릴 수 있다(예: 바르셀로나 19:45 → 서울 02:45)
-            takenAt: fromFile.takenAt || (p.takenAt ? new Date(p.takenAt) : null),
-            // 위치는 보관함 값을 먼저 쓴다 — 파일 쪽 위치는 iOS가 지웠을 수 있다
-            gps: p.location || fromFile.gps
-          }
-        };
-      }));
-      await addPickedPhotos(scrim, stamped);
-    } catch (err) {
-      const msg = (err && err.message) || '';
-      if (!/already picking/.test(msg)) showToast('사진을 불러오지 못했어요');   // 네이티브 오류 문구(영어)는 그대로 보이지 않는다
-      console.warn('[photo-picker]', err);
-    } finally {
-      nativePicking = false;
-    }
+    // 위치(GPS) 칸은 읽지 않는다 — 장소는 회원이 직접 고른다(위치정보를 수집하지 않는다)
+    return { takenAt };
   }
 
   /** 고른 사진들을 올린다 — 고른 순서가 아니라 찍은 순서로 줄을 세운다(모르는 건 맨 뒤) */
@@ -1297,13 +1238,12 @@
   async function addPendingPhoto(file, meta) {
     if (meta === undefined) meta = await readPhotoMeta(file);
     const takenAt = meta ? meta.takenAt : null;
-    const gps = meta ? meta.gps : null;
     const blob = await resizeImage(window.HeicFix ? await HeicFix.prepare(file) : file);   // 아이폰 HEIC → JPEG(필요할 때만)
     const path = await AppState.uploadDiaryPhoto(blob);
     const url = URL.createObjectURL(blob);   // 방금 올린 건 서명 URL을 기다릴 것 없이 바로 보여준다
     photoUrls[path] = url;
-    pendingPhotos.push({ path, url, takenAt, gps });
-    usePhotoPlace();
+    pendingPhotos.push({ path, url, takenAt });
+    syncDateToPhoto();
     return path;
   }
 
@@ -1366,7 +1306,6 @@
     pendingPhotos = edit ? (edit.photos || []).map(p => ({ path: p, url: photoUrl(p) })) : [];
     pendingLocation = null;
     pendingWeather = null;
-    photoPlaceKey = '';
     placeJobs = [];
     manualPlace = null;
     pendingNowPlaying = edit ? (edit.nowPlaying || null) : null;
@@ -1393,10 +1332,11 @@
             </label>
           </div>
           <p class="entry-v2__place" id="locationNote" hidden></p>
-          <div class="entry-v2__locpick" id="locPick">
-            <button type="button" class="entry-v2__locbtn" id="locPickOpen">📍 위치 직접 입력</button>
-            <div class="entry-v2__locsearch" id="locPickPanel" hidden>
-              <input type="search" class="entry-v2__input" id="locPickInput" placeholder="도시 이름 (영어로, 예: Paris)" autocomplete="off" enterkeyhint="search">
+          <div class="entry-v2__field entry-v2__locpick" id="locPick">
+            <span class="entry-v2__label">위치</span>
+            <div class="entry-v2__locsearch" id="locPickPanel">
+              <p class="entry-v2__lochint">도시를 넣으면 그날 날씨가 함께 붙고, 우표첩·Recap에 다녀온 도시로 모여요.</p>
+              <input type="search" class="entry-v2__input" id="locPickInput" placeholder="도시나 나라 이름 (예: Paris, 파리, France)" autocomplete="off" enterkeyhint="search">
               <ul class="entry-v2__locresults" id="locPickResults"></ul>
             </div>
           </div>
@@ -1449,16 +1389,15 @@
     }
     renderPhotoPicker(scrim);
     renderNowPlayingPicker(scrim);
-    // 기기의 지금 위치는 읽지 않는다 — 위치는 고른 사진의 촬영 위치에서만 온다(usePhotoPlace)
+    // 위치는 자동으로 읽지 않는다 — 기기 위치도 사진 촬영 위치도 쓰지 않고, 회원이 직접 고른 도시만 쓴다(wireLocPick)
 
     if (initialFile) {
       // 메인 화면 카메라로 바로 찍은 사진도 하루 무료 한도에 똑같이 센다
       if (AppState.freePhotoUploadsLeft() <= 0) {
         openPaywall({ reason: 'photo' });
       } else {
-        // 방금 찍은 사진의 위치는 곧 지금 있는 곳(실시간 위치)이라 쓰지 않는다 — 찍은 시각만 쓴다
         readPhotoMeta(initialFile)
-          .then(m => addPendingPhoto(initialFile, { takenAt: m.takenAt, gps: null }))
+          .then(m => addPendingPhoto(initialFile, { takenAt: m.takenAt }))
           .then(() => { AppState.recordPhotoUpload(); renderPhotoPicker(scrim); })
           .catch(err => showToast(err.message || '사진을 올리지 못했어요'));
       }
@@ -1592,13 +1531,13 @@
       stack.querySelector('.diary-photo-stack__remove').addEventListener('click', () => {
         pendingPhotos.shift();
         renderPhotoPicker(scrim);
-        usePhotoPlace();   // 대표 사진이 바뀌었으니 위치도 그 사진 기준으로 다시
+        syncDateToPhoto();
       });
       const flipBtn = stack.querySelector('.diary-photo-stack__flip');
       if (flipBtn) flipBtn.addEventListener('click', () => {
         pendingPhotos.push(pendingPhotos.shift());
         renderPhotoPicker(scrim);
-        usePhotoPlace();
+        syncDateToPhoto();
       });
     }
 
@@ -1625,49 +1564,37 @@
   }
 
   /*
-   * 위치 = 대표(맨 앞) 사진의 촬영 위치. 그 사진에 위치가 없으면 비워 둔다 — 다른 사진의 위치나
-   * 기기의 지금 위치로 채우지 않는다(실시간 위치는 받지 않는다). ⟳로 대표 사진이 바뀌면 다시 정한다.
-   * 도시는 기기 안에서 찾고(NearestCity — 사진 좌표는 밖으로 안 나간다), 날씨는 그 도시 중심 좌표와
-   * 찍은 날짜로 조회한다. 위치정보 이용 동의를 받은 뒤에만 하고, 기록에는 도시·국가만 남긴다(stripCoords).
-   * 기록 날짜도 사진을 찍은 날로 맞춘다(새 기록일 때만).
+   * 장소는 회원이 직접 고른다 — 기기의 현재 위치도, 사진에 저장된 촬영 위치도 읽지 않는다.
+   * 그래서 위치정보(위치정보법)를 수집·이용하지 않고, 위치정보 동의도 받지 않는다.
+   * 도시는 앱에 든 목록(js/nearest-city.js, GeoNames)에서 이름으로 찾고, 없으면 적은 그대로 쓴다.
+   * 고른 도시가 목록에 있고 날짜를 알면 그 도시 중심 좌표·날짜로 날씨를 붙인다(서버 경유, song.js).
+   * 기록 날짜는 사진을 찍은 날로 맞춘다(새 기록일 때만, 사진 파일의 찍은 시각 — 위치가 아니다).
    */
-  let photoPlaceKey = '';   // 지금 위치·날씨를 가져온 사진(같은 사진으로 두 번 묻지 않게)
   function setLocationNote(text) {
     const note = document.getElementById('locationNote');
     if (note) { note.textContent = text || ''; note.hidden = !text; }
-    const btn = document.getElementById('locPickOpen');
-    const shown = (editingEntry && editingEntry.location) || pendingLocation || manualPlace;
-    if (btn) btn.textContent = shown ? '위치 바꾸기' : '📍 위치 직접 입력';
   }
-  /*
-   * 위치 직접 입력 — 사진에 위치가 없거나(스크린샷·메신저로 받은 사진) 찾은 도시가 틀렸을 때.
-   * 도시 목록(js/nearest-city.js)에서 이름으로 찾고, 없으면 적은 그대로 쓴다. 고른 뒤에는 사진 위치가 덮어쓰지 않는다.
-   */
   let manualPlace = null;
   function wireLocPick(scrim) {
-    const open = scrim.querySelector('#locPickOpen');
     const panel = scrim.querySelector('#locPickPanel');
     const input = scrim.querySelector('#locPickInput');
     const list = scrim.querySelector('#locPickResults');
-    if (!open || !panel) return;
+    if (!panel || !input) return;
     if (editingEntry && editingEntry.location) {
       const l = editingEntry.location;
       setLocationNote(`📍 ${[l.city, l.country].filter(Boolean).join(', ')}`);
-    } else setLocationNote(document.getElementById('locationNote').textContent);
+      input.value = [l.city, l.country].filter(Boolean).join(', ');   // 수정할 때는 넣어 둔 도시를 칸에 보여준다
+    } else setLocationNote('');
     let results = [], seq = 0;
     const render = (q) => {
       const typed = q.trim();
-      list.innerHTML = results.map((r, i) => `<li><button type="button" data-loc="${i}"><b>${esc(r.city)}</b><small>${esc(r.country)}</small></button></li>`).join('')
+      list.innerHTML = results.map((r, i) => `<li><button type="button" data-loc="${i}"><b>${esc(r.city)}</b><small>${esc([r.ko, r.countryKo ? `${r.country} (${r.countryKo})` : r.country].filter(Boolean).join(' · '))}</small></button></li>`).join('')
         + (typed ? `<li><button type="button" data-loc-typed><b>“${esc(typed)}”</b><small>적은 그대로 쓰기</small></button></li>` : '');
     };
-    open.addEventListener('click', () => {
-      panel.hidden = !panel.hidden;
-      if (!panel.hidden) { input.value = ''; results = []; render(''); input.focus(); }
-    });
     input.addEventListener('input', () => {
       const q = input.value, my = ++seq;
-      if (q.trim().length < 2) { results = []; render(q); return; }
-      NearestCity.search(q).then(r => { if (my === seq) { results = r; render(q); } }).catch(() => { results = []; render(q); });
+      if (q.trim().length < 1) { results = []; render(q); return; }
+      NearestCity.search(q, 8).then(r => { if (my === seq) { results = r; render(q); } }).catch(() => { results = []; render(q); });
     });
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
     list.addEventListener('click', (e) => {
@@ -1676,37 +1603,34 @@
       const r = b.hasAttribute('data-loc-typed') ? { city: input.value.trim(), country: '', countryCode: '' } : results[Number(b.dataset.loc)];
       if (!r || !r.city) return;
       pickPlace(r);
-      panel.hidden = true;
+      // 고른 도시를 칸에 남기고 목록은 닫는다 — 다시 치면 새로 찾는다
+      input.value = [r.city, r.country].filter(Boolean).join(', ');
+      results = [];
+      list.innerHTML = '';
+      input.blur();
     });
   }
   function pickPlace(r) {
     manualPlace = { country: r.country || '', city: r.city, countryCode: r.countryCode || '' };
     pendingLocation = manualPlace;
-    photoPlaceKey = '__manual';     // 진행 중인 사진 위치 찾기 결과가 덮어쓰지 않게
     pendingWeather = null;
     placeJobs = [];
-    // 사진 찍은 시각을 알면 그 도시의 그때 날씨를 붙인다(사진 위치일 때와 같은 규칙)
+    // 날씨 — 사진 찍은 시각을 알면 그때, 아니면 기록 날짜 정오 기준. 목록에 있는 도시(좌표가 있는 곳)만
     const front = pendingPhotos[0];
-    const when = front && front.takenAt;
+    const form = document.getElementById('entryForm');
+    const dateVal = form && form.querySelector('[name=date]') ? form.querySelector('[name=date]').value : '';
+    const when = (front && front.takenAt) || (dateVal ? new Date(`${dateVal}T12:00:00`) : null);
     if (!editingEntry && when && isFinite(r.lat) && typeof SongEngine !== 'undefined' && SongEngine.fetchWeatherAt) {
-      AppState.logLocationUse('journal_manual_place_weather', ['Open-Meteo']);
       placeJob(SongEngine.fetchWeatherAt(r.lat, r.lng, when)
-        .then(w => { if (manualPlace && pendingLocation === manualPlace) { pendingWeather = w; showPlaceNote(true); } })
+        .then(w => { if (manualPlace && pendingLocation === manualPlace) { pendingWeather = w; showPlaceNote(); } })
         .catch(() => {}));
     }
-    showPlaceNote(true);
+    showPlaceNote();
   }
-  function clearPhotoPlace() {
-    if (manualPlace) return;   // 직접 고른 위치는 사진을 바꿔도 그대로
-    photoPlaceKey = '';
-    pendingLocation = null;
-    pendingWeather = null;
-    setLocationNote('');
-  }
-  function usePhotoPlace() {
+  /** 기록 날짜 = 사진 찍은 날(가장 먼저 찍은 사진). 새 기록일 때만 */
+  function syncDateToPhoto() {
     if (editingEntry) return;
     const first = pendingPhotos.find(p => p.takenAt) || null;
-    // 기록 날짜 = 사진 찍은 날
     if (first && first.takenAt) {
       const d = toIso(first.takenAt);
       const form = document.getElementById('entryForm');
@@ -1717,112 +1641,15 @@
         if (eb) eb.textContent = `${d} · 사진 찍은 날`;
       }
     }
-    if (manualPlace) return;   // 직접 고른 위치가 우선
-    const front = pendingPhotos[0] || null;
-    if (!front || !front.gps) { clearPhotoPlace(); return; }
-    if (photoPlaceKey === front.path) return;
-    const consent = AppState.locationConsent();
-    if (consent === 'no') { clearPhotoPlace(); return; }
-    if (consent !== 'yes') {
-      askLocationConsent().then(ok => {
-        AppState.setLocationConsent(ok ? 'yes' : 'no');
-        if (ok) usePhotoPlace();
-      });
-      return;
-    }
-    photoPlaceKey = front.path;
-    const key = front.path;
-    const { lat, lng } = front.gps;
-    const when = front.takenAt || null;
-    setLocationNote('📍 사진 찍은 곳을 찾는 중…');
-    pendingLocation = null;
-    pendingWeather = null;
-    // 도시는 기기 안에서 찾는다(js/nearest-city.js) — 사진 좌표는 밖으로 보내지 않는다
-    placeJob(NearestCity.find(lat, lng)
-      .then(place => {
-        if (photoPlaceKey !== key) return;
-        // 날씨는 사진 좌표가 아니라 찾은 도시의 중심 좌표로, 찍은 날을 알 때만 조회한다 —
-        // 날짜를 모르는데 지금 날씨를 붙이면 찍을 때 날씨처럼 보인다
-        const sendWeather = !!(place && when && typeof SongEngine !== 'undefined' && SongEngine.fetchWeatherAt);
-        // 이용사실 확인자료 — 좌표는 남기지 않고 목적과 보낸 곳만(위치정보법 제16조 제2항)
-        AppState.logLocationUse('journal_photo_place_weather', sendWeather ? ['Open-Meteo'] : []);
-        if (!place) { setLocationNote('📍 사진 찍은 곳 근처에서 도시를 찾지 못했어요'); return; }
-        // 도시·국가만 남긴다 — 좌표는 저장하지 않는다(stripCoords)
-        pendingLocation = { country: place.country, city: place.city, countryCode: place.countryCode };
-        showPlaceNote();
-        if (sendWeather) {
-          // 저장이 날씨도 기다리도록 같은 작업으로 돌려준다
-          return SongEngine.fetchWeatherAt(place.lat, place.lng, when)
-            .then(w => { if (photoPlaceKey === key) { pendingWeather = w; showPlaceNote(); } })
-            .catch(() => {});
-        }
-      })
-      .catch(() => { if (photoPlaceKey === key) setLocationNote('📍 사진 찍은 곳의 도시를 찾지 못했어요'); }));
   }
-  function showPlaceNote(manual) {
+  function showPlaceNote() {
     const place = pendingLocation ? [pendingLocation.city, pendingLocation.country].filter(Boolean).join(', ') : '';
     let w = '';
     if (pendingWeather && typeof SongEngine !== 'undefined') {
       const lb = SongEngine.weatherLabel(pendingWeather.code);
       if (lb) w = ` · ${lb.emoji} ${lb.ko}${typeof pendingWeather.temp === 'number' ? ` ${Math.round(pendingWeather.temp)}°` : ''}`;
     }
-    const front = pendingPhotos[0];
-    const t = front && front.takenAt ? ` · ${String(front.takenAt.getHours()).padStart(2, '0')}:${String(front.takenAt.getMinutes()).padStart(2, '0')}` : '';
-    if (place || w) setLocationNote(`📍 ${place || '사진 찍은 곳'}${t}${w} — ${manual || manualPlace ? '직접 입력' : '사진 기준'}`);
-  }
-
-  /*
-   * 노래 추천은 나라(countryCode) 하나만 있으면 돌아간다. 사진에 위치가 없어 기록의 위치가 비어 있어도
-   * 추천이 끊기지 않게, 확정한 학교의 나라를 추천에만 쓴다 — 기록에 위치로 저장하지는 않는다.
-   * country-flags.js의 COUNTRY_ISO2(영문 국가명 → ISO 코드)를 그대로 재사용한다.
-   */
-  function schoolCountryCode() {
-    const school = typeof AppState !== 'undefined' ? AppState.getConfirmedSchool() : null;
-    if (!school || typeof COUNTRY_ISO2 === 'undefined' || !school.countryEn) return null;
-    return COUNTRY_ISO2[school.countryEn] || null;
-  }
-
-  /**
-   * 개인위치정보 이용 동의(선택) — 사진의 촬영 위치를 처음 쓰려 할 때 한 번 묻는다. 기록 쓰기 창 위에 한 장 더 뜬다.
-   * 동의하지 않아도 기록은 그대로 저장되고, 위치 없이 남는다. 기기의 지금 위치는 동의와 상관없이 읽지 않는다.
-   */
-  let consentAsking = null;   // 사진을 여러 장 올려 동시에 물어도 창을 하나만 띄운다
-  function askLocationConsent() {
-    if (consentAsking) return consentAsking;
-    consentAsking = new Promise((resolve) => {
-      const box = document.createElement('div');
-      box.className = 'loc-consent';
-      box.setAttribute('role', 'dialog');
-      box.setAttribute('aria-modal', 'true');
-      box.setAttribute('aria-label', '위치정보 이용 동의');
-      box.innerHTML = `
-        <div class="loc-consent__panel">
-          <p class="loc-consent__title">위치정보 이용 동의 <span>(선택)</span></p>
-          <p class="loc-consent__lead">기록에 도시와 날씨를 붙이려고 사진에 담긴 촬영 위치를 써요. 지금 계신 곳은 확인하지 않아요.</p>
-          <ul class="loc-consent__list">
-            <li>위치(위도·경도)는 휴대폰 안에서 가까운 도시를 찾는 데만 쓰고, 밖으로 보내거나 저장하지 않아요</li>
-            <li>날씨는 찾은 도시의 중심 좌표와 사진 찍은 날짜만 우리 서버를 거쳐 Open-Meteo에서 조회해요(내 IP·계정은 보내지 않아요)</li>
-            <li>도시·나라는 나만 보고, 친구에게는 보이지 않아요</li>
-            <li>기록에는 도시·국가만 저장돼요</li>
-            <li>동의하지 않아도 기록은 저장되고, 위치 없이 남아요</li>
-            <li>계정 메뉴에서 언제든 동의를 철회할 수 있어요(철회하면 기록에 붙은 도시·나라도 지워요)</li>
-          </ul>
-          <a class="loc-consent__link" href="terms.html#ch9" target="_blank" rel="noopener">이용약관 9장(위치기반서비스) 보기</a>
-          <div class="loc-consent__actions">
-            <button type="button" class="loc-consent__btn" data-loc="no">동의 안 함</button>
-            <button type="button" class="loc-consent__btn loc-consent__btn--yes" data-loc="yes">동의하고 계속</button>
-          </div>
-        </div>`;
-      document.body.appendChild(box);
-      box.addEventListener('click', (e) => {
-        const b = e.target.closest('[data-loc]');
-        if (!b) return;
-        box.remove();
-        consentAsking = null;
-        resolve(b.dataset.loc === 'yes');
-      });
-    });
-    return consentAsking;
+    if (place) setLocationNote(`📍 ${place}${w}`);
   }
 
   /** 기록에는 도시·국가·국가 코드만 저장한다. 정밀 좌표는 친구 공개 때 위치가 새는 길이라 남기지 않는다. */
@@ -1892,16 +1719,11 @@
           openPaywall({ reason: 'photo' });
           return;
         }
-        // 앱에서는 웹 사진 창 대신 네이티브 창으로 고른다(촬영 위치를 읽으려고 — nativePhotoPicker 참고)
-        const picker = nativePhotoPicker();
-        if (!picker) return;
-        e.preventDefault();
-        pickPhotosNative(picker, scrim);
       });
       input.addEventListener('change', async (e) => {
         const files = Array.from(e.target.files || []);
         input.value = '';
-        // 웹(브라우저)에서는 파일 안의 EXIF에서 찍은 시각·위치를 읽는다
+        // 파일 안의 EXIF에서 찍은 시각만 읽는다(위치는 읽지 않는다)
         const stamped = await Promise.all(files.map(async (f) => ({ f, m: await readPhotoMeta(f) })));
         await addPickedPhotos(scrim, stamped);
       });
@@ -1909,7 +1731,7 @@
 
     scrim.querySelector('#entryForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      // 사진 찍은 곳·지금 있는 곳을 아직 찾는 중이면 끝날 때까지(최대 5초) 기다렸다 저장한다 — 안 그러면 위치·날씨 없이 저장된다
+      // 고른 도시의 날씨를 아직 받는 중이면 끝날 때까지(최대 5초) 기다렸다 저장한다 — 안 그러면 날씨 없이 저장된다
       if (!editingEntry && !e.target._saving && !e.target._waitingPlace && placeJobs.length && (!pendingLocation || !pendingWeather)) {
         e.target._waitingPlace = true;
         const btn = e.target.querySelector('#entrySubmit');
@@ -2001,69 +1823,7 @@
       showToast('기록을 저장했어요');
       flashShutter();
       playStampFx({ photo: fxPhoto, city: fxCity, date, title: title || body });
-      // 추천은 저장을 막지 않는다 — 늦게 도착해도 카드에 붙고, 실패하면 조용히 넘어간다.
-      recommendSongFor(entry, tags);
     });
-  }
-
-  /* ------------------------------------------------------- 오늘의 노래 */
-
-  /*
-   * 기록을 저장한 직후, 그 순간의 태그·날씨·시간대로 무드를 계산해 현지 노래를 하나 고른다.
-   * 저장 흐름과 분리해 두는 이유 — Last.fm 왕복이 몇 초 걸릴 수 있는데 그동안 저장 버튼이
-   * 매달려 있으면 안 된다. 실패해도 기록 자체는 이미 남아 있다.
-   */
-  async function recommendSongFor(entry, tags) {
-    if (typeof SongEngine === 'undefined') return;
-    // 나라 — 사진 위치에서 온 것, 없으면 확정한 학교의 나라(추천에만 쓰고 기록에는 저장하지 않는다)
-    const countryCode = (pendingLocation && pendingLocation.countryCode) || schoolCountryCode();
-    if (!entry || !countryCode) return;
-    if (entry.nowPlaying) return;   // 직접 고른 노래가 있으면 추천하지 않는다
-    try {
-      const { mood, moodKo, keywords } = SongEngine.computeMood({
-        tags,
-        weatherCode: pendingWeather ? pendingWeather.code : undefined,
-        tempC: pendingWeather ? pendingWeather.temp : undefined,
-        date: new Date(entry.createdAt)
-      });
-      const song = await SongEngine.fetchSongRecommendation({
-        countryCode, keywords
-      });
-      if (!song) return;
-      song.mood = mood;
-      song.moodKo = moodKo;
-      // 저장이 끝나 실제 uuid로 바뀌었을 수 있어 tempId도 함께 찾는다(setEntrySong이 처리).
-      AppState.setEntrySong(entry.id, song);
-      // MOCK:updated만으로는 부족하다 — journal.js는 다이어리가 이미 떠 있으면
-      // 사진만 다시 채우고 목록은 그대로 둔다(하이드레이션이 화면을 흔들지 않도록).
-      // 그래서 뒤늦게 도착한 노래는 여기서 직접 다시 그려야 카드에 나타난다.
-      if (view.selected === entry.date) renderSide();
-      showSongPopup(song);
-    } catch (err) {
-      /* 추천은 덤이라 조용히 넘어간다 */
-    }
-  }
-
-  function showSongPopup(song) {
-    const old = document.getElementById('songPopup');
-    if (old) old.remove();
-    const popup = document.createElement('div');
-    popup.id = 'songPopup';
-    popup.className = 'song-popup';
-    popup.innerHTML = `
-      <button type="button" class="song-popup__close" aria-label="닫기">✕</button>
-      <span class="song-popup__mood">🎵 steppY 추천 노래</span>
-      <span class="song-popup__why">지금 날씨와 위치에 어울리는 곡을 골랐어요</span>
-      <span class="song-popup__title">${esc(song.name)}</span>
-      <span class="song-popup__artist">${esc(song.artist)}</span>
-      <div class="song-popup__links">
-        ${song.spotifyUrl ? `<a href="${song.spotifyUrl}" target="_blank" rel="noopener">Spotify ↗</a>` : ''}
-        <a href="${song.youtubeUrl}" target="_blank" rel="noopener">YouTube ↗</a>
-      </div>`;
-    document.body.appendChild(popup);
-    const remove = () => popup.remove();
-    popup.querySelector('.song-popup__close').addEventListener('click', remove);
-    setTimeout(remove, 9000);
   }
 
   function flashShutter() {

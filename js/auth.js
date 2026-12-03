@@ -128,8 +128,6 @@ const Auth = {
       options: { emailRedirectTo: `${base}/auth.html`, data: {
         name: name || null,
         consent_required_at: at,
-        consent_location: c.location ? 'yes' : 'no',
-        consent_optional_at: at
       } }
     });
     if (error) throw error;

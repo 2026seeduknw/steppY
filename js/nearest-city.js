@@ -32,11 +32,12 @@ const NearestCity = {
         .then(text => {
           const lines = text.split('\n').filter(l => l && l[0] !== '#');
           const n = lines.length;
-          const data = { n, name: new Array(n), cc: new Array(n), lat: new Float32Array(n), lng: new Float32Array(n), pop: new Float32Array(n) };
+          const data = { n, name: new Array(n), cc: new Array(n), ko: new Array(n), lat: new Float32Array(n), lng: new Float32Array(n), pop: new Float32Array(n) };
           lines.forEach((l, i) => {
             const c = l.split('\t');
             data.name[i] = c[0]; data.cc[i] = c[1];
             data.lat[i] = +c[2]; data.lng[i] = +c[3]; data.pop[i] = +c[4] || 1;
+            data.ko[i] = c[5] ? c[5].split('|') : null;   // 한글 이름(여러 개일 수 있음)
           });
           this._data = data;
           return data;
@@ -87,21 +88,52 @@ const NearestCity = {
     return { city: d.name[best], country: this.countryName(cc), countryCode: cc, lat: round2(d.lat[best]), lng: round2(d.lng[best]) };
   },
 
-  /** 도시 이름으로 찾기(직접 위치 입력) — 앞글자가 맞는 도시를 인구 많은 순으로. → [{ city, country, countryCode, lat, lng }] */
-  async search(q, limit = 6) {
-    const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  /**
+   * 도시·나라 이름으로 찾기(기록의 위치 직접 입력) — 영어·현지 이름, 한글 이름(파리), 나라 이름(France·프랑스) 모두.
+   * 나라 이름이 맞으면 그 나라의 큰 도시들을 보여준다. 인구 많은 순.
+   * → [{ city, country, countryCode, ko, countryKo, lat, lng }]  ko 는 검색어에 맞은 한글 이름(없으면 '')
+   */
+  async search(q, limit = 8) {
+    const norm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
     const key = norm(q);
-    if (key.length < 2) return [];
+    const hangul = /[가-힣ㄱ-ㅎ]/.test(q);
+    if (key.length < (hangul ? 1 : 2)) return [];
     const d = await this.load();
-    if (!d.key) d.key = d.name.map(norm);   // 처음 찾을 때 한 번만
-    const hits = [];
+    if (!d.key) {   // 처음 찾을 때 한 번만
+      d.key = d.name.map(norm);
+      d.koKey = d.ko.map(list => list ? list.map(norm) : null);
+    }
+    // 나라 이름(영어·한글)이 검색어로 시작하는 나라들
+    const countries = new Set();
+    if (key.length >= 2 || hangul) {
+      [...new Set(d.cc)].forEach(cc => {
+        const en = norm(this.countryName(cc)), ko = norm(this.countryNameKo(cc));
+        if ((en && en.startsWith(key)) || (ko && ko.startsWith(key))) countries.add(cc);
+      });
+    }
+    const hits = new Map();   // index → 맞은 한글 이름
+    const direct = new Set();   // 도시 이름이 직접 맞은 것 — 나라 이름으로 따라온 도시보다 앞에 둔다
+    const perCountry = {};
     for (let i = 0; i < d.n; i++) {
       const k = d.key[i];
-      if (k.startsWith(key) || (key.length >= 3 && k.includes(' ' + key))) hits.push(i);
+      if (k.startsWith(key) || (key.length >= 3 && k.includes(' ' + key))) { hits.set(i, ''); direct.add(i); continue; }
+      const kk = d.koKey[i];
+      if (kk) { const j = kk.findIndex(x => x.startsWith(key)); if (j >= 0) { hits.set(i, d.ko[i][j]); direct.add(i); continue; } }
+      if (countries.has(d.cc[i])) (perCountry[d.cc[i]] = perCountry[d.cc[i]] || []).push(i);
     }
-    hits.sort((a, b) => d.pop[b] - d.pop[a]);
+    // 나라로 맞은 경우는 나라마다 큰 도시 몇 곳만
+    Object.values(perCountry).forEach(list => list.sort((a, b) => d.pop[b] - d.pop[a]).slice(0, 5).forEach(i => { if (!hits.has(i)) hits.set(i, ''); }));
+    const order = [...hits.keys()].sort((a, b) => (direct.has(b) - direct.has(a)) || (d.pop[b] - d.pop[a]));
     const round2 = (v) => Math.round(v * 100) / 100;
-    return hits.slice(0, limit).map(i => ({ city: d.name[i], country: this.countryName(d.cc[i]), countryCode: d.cc[i], lat: round2(d.lat[i]), lng: round2(d.lng[i]) }));
+    return order.slice(0, limit).map(i => ({
+      city: d.name[i], country: this.countryName(d.cc[i]), countryCode: d.cc[i],
+      ko: hits.get(i) || '', countryKo: this.countryNameKo(d.cc[i]),
+      lat: round2(d.lat[i]), lng: round2(d.lng[i])
+    }));
+  },
+
+  countryNameKo(cc) {
+    try { return new Intl.DisplayNames(['ko'], { type: 'region' }).of(cc) || ''; } catch (e) { return ''; }
   },
 
   /** 이름(+나라)으로 도시 중심 좌표 — 목록을 이미 불러온 뒤에만(동기). 같은 이름이면 인구 많은 곳. → [lat, lng] 또는 null */

@@ -49,7 +49,9 @@ for (const line of text.split('\n')) {
   const lat = Number(c[4]), lng = Number(c[5]);
   if (!name || !/^[A-Z]{2}$/.test(cc) || !isFinite(lat) || !isFinite(lng)) continue;
   const popK = Math.max(1, Math.round(Number(c[14] || 0) / 1000));
-  rows.push([name, cc, String(+lat.toFixed(2)), String(+lng.toFixed(2)), popK]);
+  // 한글 이름 — 여러 개면 모두(옛 이름이 섞여 있어 하나만 고를 수 없다. 검색에만 쓰고, 화면에는 검색어에 맞은 것을 보여준다)
+  const ko = [...new Set(String(c[3] || '').split(',').map(x => x.trim()).filter(x => /^[가-힣][가-힣 ]*$/.test(x)))].slice(0, 4).join('|');
+  rows.push([name, cc, String(+lat.toFixed(2)), String(+lng.toFixed(2)), popK, ko]);
 }
 // 번호가 붙은 구역(Paris 16 Passy, Lyon 03, Marseille 08)은 PPLX가 아니라 PPL로 들어 있다 —
 // 같은 나라 30km 안에 앞부분 이름(Paris)과 똑같은 더 큰 도시가 있으면 그 도시의 구역으로 보고 뺀다
@@ -72,7 +74,7 @@ console.log(`번호 붙은 구역 ${sections.length}개 뺌 (예: ${sections.sli
 // 큰 도시가 앞에 오게 — 같은 거리면 먼저 찾힌 큰 도시가 남는다
 rows.sort((a, b) => b[4] - a[4]);
 
-const header = '# steppY cities — GeoNames cities5000 (https://www.geonames.org, CC BY 4.0). name\tcountry\tlat\tlng\tpopulation(천 명)';
+const header = '# steppY cities — GeoNames cities5000 (https://www.geonames.org, CC BY 4.0). name\tcountry\tlat\tlng\tpopulation(천 명)	한글 이름(|로 구분)';
 const out = [header, ...rows.map(r => r.join('\t'))].join('\n') + '\n';
 const dest = join(ROOT, 'assets', 'geo', 'cities.tsv');
 await mkdir(dirname(dest), { recursive: true });
