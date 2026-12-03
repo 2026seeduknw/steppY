@@ -28,7 +28,7 @@
 const RELEASE = {
   mentorStep: true,
   partnerPromo: false,
-  payments: true,
+  payments: false,   // 2026-12-03 끔 — 이용약관 제20조(유료 결제 없음)와 맞춤. 결제 연결 전까지 가격·구독 화면을 보여주지 않는다
   ads: false
 };
 
