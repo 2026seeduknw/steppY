@@ -14,6 +14,15 @@
   const PAGE_RATIO = 600 / 362;   // 시안의 페이지 362 × 600
   const esc = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const pad = (n) => String(n).padStart(2, '0');
+  // 글자·메모지 글꼴 — 글 고치기에서 고른다. 손글씨 계열은 같은 크기에서 작아 보여 배율을 준다(전부 OFL 무료, journal.html 에서 불러온다)
+  const FONTS = [
+    { key: '', label: '기본', scale: 1 },
+    { key: 'hand', label: '손글씨', scale: 1.25 },
+    { key: 'pen', label: '펜글씨', scale: 1.35 },
+    { key: 'serif', label: '명조', scale: 1 },
+    { key: 'round', label: '동글', scale: 1.05 }
+  ];
+  const fontOf = (k) => FONTS.find(f => f.key === (k || '')) || FONTS[0];
   const STICKERS = ['🌊', '⭐', '✈️', '🚲', '☕', '📍', '🍂', '🌸', '🍀', '🎵', '📸', '💌', '🌙', '☀️', '🍰', '🎞️'];
   const BGS = [
     { key: 'white', label: '흰색' },
@@ -63,13 +72,18 @@
    * 글 입력 — window.prompt 대신. prompt도 confirm처럼 앱 안 브라우저·일부 웹뷰에서 막혀 아무것도 안 뜬다.
    * 확인을 누르면 적은 글(앞뒤 공백 그대로), 취소·바깥을 누르면 null.
    */
-  function askText(title, value, okLabel) {
+  /** 글 한 줄 받기. font 를 주면(글자·메모지 고치기) 아래에 글꼴 칩이 나오고 { text, font } 로 돌려준다 */
+  function askText(title, value, okLabel, font) {
+    const pickFont = font !== undefined;
+    let cur = font || '';
     return new Promise((resolve) => {
       const wrap = document.createElement('div');
       wrap.className = 'rec-ask';
       wrap.innerHTML = `<form class="rec-ask__box rec-ask__box--input" role="dialog" aria-modal="true" aria-label="${esc(title)}">
           <p class="rec-ask__msg">${esc(title)}</p>
-          <textarea class="rec-ask__input" rows="3" maxlength="200">${esc(value || '')}</textarea>
+          <textarea class="rec-ask__input${pickFont ? ' ' + (fontOf(cur).key === 'hand' ? 'is-hand' : cur ? 'is-font-' + cur : '') : ''}" rows="3" maxlength="200">${esc(value || '')}</textarea>
+          ${pickFont ? `<div class="rec-ask__fonts" role="radiogroup" aria-label="글꼴">${FONTS.map(f =>
+            `<button type="button" role="radio" class="rec-ask__font${f.key === 'hand' ? ' is-hand' : f.key ? ' is-font-' + f.key : ''}" data-font="${f.key}" aria-checked="${f.key === cur}">${f.label}</button>`).join('')}</div>` : ''}
           <div class="rec-ask__btns">
             <button type="button" data-ask="no">취소</button>
             <button type="submit">${esc(okLabel || '넣기')}</button>
@@ -78,7 +92,14 @@
       document.body.appendChild(wrap);
       requestAnimationFrame(() => wrap.classList.add('is-open'));
       const input = wrap.querySelector('textarea');
-      const done = (v) => { wrap.remove(); resolve(v); };
+      const done = (v) => { wrap.remove(); resolve(pickFont && v != null ? { text: v, font: cur } : v); };
+      wrap.querySelectorAll('[data-font]').forEach(b => b.addEventListener('click', () => {
+        cur = b.dataset.font;
+        wrap.querySelectorAll('[data-font]').forEach(x => x.setAttribute('aria-checked', String(x === b)));
+        // 쓰는 칸도 그 글꼴로 바로 보여준다
+        input.className = 'rec-ask__input' + (cur === 'hand' ? ' is-hand' : cur ? ' is-font-' + cur : '');
+        input.focus();
+      }));
       wrap.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); done(input.value); });
       wrap.addEventListener('click', (e) => {
         if (e.target.closest('[data-ask="no"]') || e.target === wrap) done(null);
@@ -119,13 +140,53 @@
   function defaultPage(e) {
     const items = [];
     // fit: 사진이 도착하면 그 사진의 원래 비율로 높이를 맞춘다(칸 모양대로 잘리지 않게, fitPhotos)
-    (e.photos || []).slice(0, 4).forEach((p, i) => items.push(Object.assign({ id: uid(), type: 'photo', path: p, fit: true }, PHOTO_SLOTS[i])));
+    // 사진은 기록에 올린 것(경로 문자열) 또는 앨범에서 바로 넣은 것({ src: 줄인 JPEG })
+    (e.photos || []).slice(0, 4).forEach((p, i) => items.push(Object.assign({ id: uid(), type: 'photo', fit: true }, typeof p === 'string' ? { path: p } : { src: p.src }, PHOTO_SLOTS[i])));
     const text = (e.body || '').trim();
     if (text) items.push({ id: uid(), type: 'memo', text: text.length > 70 ? text.slice(0, 68) + '…' : text, x: 0.066, y: 0.818, w: 0.387, h: 0.354, rot: -1.5 });
     const place = placeOf(e);
     if (place) items.push({ id: uid(), type: 'place', text: place, x: 0.066, y: 1.431, w: 0.36, h: 0.083, rot: 0 });
     items.forEach((it, i) => { it.z = i + 1; });
     return { bg: 'cream', bgImg: '', items };
+  }
+  /* ---- 다이어리 = 여러 장짜리 노트 ----
+   * 저장 모양: { meta, song, date, title, sheets: [{ bg, bgImg, items, head? }, …] }
+   * 예전 다이어리(한 장, bg·items 가 맨 위에 있음)는 읽을 때 1쪽짜리 노트로 바꾼다(toBook).
+   * 하루 기록 꾸미기(다이어리가 아닌 키)는 지금처럼 한 장이다. */
+  const SHEET_KEYS = ['bg', 'bgImg', 'items', 'head'];
+  const BOOK_KEYS = ['meta', 'song', 'date', 'title'];
+  function toBook(pg) {
+    if (!pg) return { sheets: [{ bg: 'cream', bgImg: '', items: [] }] };
+    if (Array.isArray(pg.sheets) && pg.sheets.length) return pg;
+    const book = {};
+    BOOK_KEYS.forEach(k => { if (pg[k] !== undefined) book[k] = pg[k]; });
+    const sheet = { bg: pg.bg || 'cream', bgImg: pg.bgImg || '', items: pg.items || [] };
+    if (pg.head !== undefined) sheet.head = pg.head;
+    book.sheets = [sheet];
+    return book;
+  }
+  /** 노트의 i번째 장을 한 장짜리 페이지처럼(머리말에 쓰는 제목·날짜까지) */
+  function sheetView(book, i) {
+    const sh = book.sheets[i] || book.sheets[0];
+    const v = Object.assign({}, sh);
+    BOOK_KEYS.forEach(k => { if (book[k] !== undefined) v[k] = book[k]; });
+    return v;
+  }
+  /** 새 노트 — 날마다 한 장씩, 사진이 4장을 넘으면 그날도 장을 나눈다. 글·장소는 그날 첫 장에만 */
+  function newBook(entry) {
+    const days = entry.days && entry.days.length ? entry.days : [{ photos: entry.photos || [], body: entry.body, location: entry.location }];
+    const sheets = [];
+    days.forEach(d => {
+      const ph = d.photos || [];
+      const chunks = [];
+      for (let i = 0; i < ph.length; i += 4) chunks.push(ph.slice(i, i + 4));
+      if (!chunks.length) chunks.push([]);
+      chunks.forEach((chunk, k) => {
+        const pg = defaultPage(k === 0 ? { photos: chunk, body: d.body, location: d.location } : { photos: chunk });
+        sheets.push({ bg: pg.bg, bgImg: pg.bgImg, items: pg.items });
+      });
+    });
+    return { sheets: sheets.length ? sheets : [{ bg: 'cream', bgImg: '', items: [] }] };
   }
   function pageOf(e) {
     const saved = loadPages()[e.id] || (e.tempId && loadPages()[e.tempId]);
@@ -145,7 +206,11 @@
       const pos = it.crop && it.pos ? ` style="object-position:${Number(it.pos.x) || 50}% ${Number(it.pos.y) || 50}%"` : '';
       return src ? `<img src="${esc(src)}" alt="" draggable="false"${pos}>` : '<span class="rec-it__ph" aria-hidden="true"></span>';
     }
-    if (it.type === 'memo' || it.type === 'text') return `<span class="rec-it__text${it.font === 'hand' ? ' is-hand' : ''}" style="font-size:${(it.fs || (it.type === 'memo' ? 0.036 : 0.05)) * (it.font === 'hand' ? 1.25 : 1) * 100}cqw">${esc(it.text)}</span>`;
+    if (it.type === 'memo' || it.type === 'text') {
+      const f = fontOf(it.font);
+      const cls = f.key === 'hand' ? ' is-hand' : f.key ? ` is-font-${f.key}` : '';
+      return `<span class="rec-it__text${cls}" style="font-size:${(it.fs || (it.type === 'memo' ? 0.036 : 0.05)) * f.scale * 100}cqw">${esc(it.text)}</span>`;
+    }
     if (it.type === 'art') {
       const src = typeof DiaryStickers !== 'undefined' ? DiaryStickers.url(it.art) : '';
       return src ? `<img src="${esc(src)}" alt="" draggable="false">` : '';
@@ -662,7 +727,12 @@
 
   function openEditor(entry, onSaved) {
     const el = openLayer('rec-editor', '페이지 꾸미기');
-    ed = { el, entry, page: pageOf(entry), sel: null, tool: 'photo', hist: [], at: -1, dirty: false, onSaved };
+    ed = { el, entry, page: null, book: null, cur: 0, sel: null, tool: 'photo', hist: [], at: -1, dirty: false, onSaved };
+    if (isDiaryKey(entry.id)) {
+      const saved = loadPages()[entry.id];
+      ed.book = saved ? toBook(JSON.parse(JSON.stringify(saved))) : newBook(entry);
+      ed.page = sheetView(ed.book, 0);
+    } else ed.page = pageOf(entry);
     if (entry.meta) ed.page.meta = Object.assign({}, entry.meta);   // 다이어리 제목·기간을 페이지와 함께 저장
     if (entry.date) ed.page.date = entry.date;
     if (entry.title && !ed.page.title) ed.page.title = entry.title;
@@ -675,6 +745,7 @@
         </div>
         <button type="button" class="rec-etop__save" data-save>저장</button>
       </div>
+      ${ed.book ? '<div class="rec-esheets" id="recEdSheets"></div>' : ''}
       <div class="rec-ecanvas"><div class="rec-ecanvas__page" id="recEdPage"></div></div>
       <div class="rec-etools">
         <div class="rec-etools__row">${TOOLS.map(t => `
@@ -694,9 +765,38 @@
     wireCanvas(el.querySelector('#recEdPage'));
   }
 
+  /** 지금 고치는 장(ed.page)을 노트에 되돌려 적는다 — 노래·제목처럼 노트 전체 값은 노트로 */
+  function commitSheet() {
+    if (!ed || !ed.book) return;
+    const sh = {};
+    SHEET_KEYS.forEach(k => { if (ed.page[k] !== undefined) sh[k] = ed.page[k]; });
+    ed.book.sheets[ed.cur] = sh;
+    BOOK_KEYS.forEach(k => { if (ed.page[k] !== undefined) ed.book[k] = ed.page[k]; else delete ed.book[k]; });
+  }
+  function goSheet(i) {
+    if (!ed || !ed.book) return;
+    commitSheet();
+    ed.cur = Math.max(0, Math.min(ed.book.sheets.length - 1, i));
+    ed.page = sheetView(ed.book, ed.cur);
+    ed.sel = null;
+    drawEditor(); drawPanel(); fitPhotos();
+    const c = ed.el.querySelector('.rec-ecanvas'); if (c) c.scrollTop = 0;
+  }
+  function drawSheetBar() {
+    const bar = ed && ed.book && ed.el.querySelector('#recEdSheets');
+    if (!bar) return;
+    const n = ed.book.sheets.length;
+    bar.innerHTML = `
+      <button type="button" data-sheet-go="-1" aria-label="앞 장" ${ed.cur <= 0 ? 'disabled' : ''}>‹</button>
+      <span class="rec-esheets__n">${ed.cur + 1} / ${n}</span>
+      <button type="button" data-sheet-go="1" aria-label="다음 장" ${ed.cur >= n - 1 ? 'disabled' : ''}>›</button>
+      <button type="button" class="rec-esheets__act" data-sheet-add>+ 장 추가</button>
+      ${n > 1 ? '<button type="button" class="rec-esheets__act" data-sheet-del>이 장 지우기</button>' : ''}`;
+  }
   function pushHist() {
     ed.hist = ed.hist.slice(0, ed.at + 1);
-    ed.hist.push(JSON.stringify(ed.page));
+    if (ed.book) commitSheet();
+    ed.hist.push(ed.book ? JSON.stringify({ b: ed.book, c: ed.cur }) : JSON.stringify(ed.page));
     if (ed.hist.length > 60) ed.hist.shift();
     ed.at = ed.hist.length - 1;
     if (ed.hist.length > 1) ed.dirty = true;
@@ -710,7 +810,10 @@
     const n = ed.at + d;
     if (n < 0 || n >= ed.hist.length) return;
     ed.at = n;
-    ed.page = JSON.parse(ed.hist[n]);
+    if (ed.book) {
+      const snap = JSON.parse(ed.hist[n]);
+      ed.book = snap.b; ed.cur = snap.c; ed.page = sheetView(ed.book, ed.cur);
+    } else ed.page = JSON.parse(ed.hist[n]);
     if (ed.sel && !ed.page.items.some(i => i.id === ed.sel)) ed.sel = null;
     drawEditor(); drawPanel(); syncHist();
   }
@@ -719,6 +822,7 @@
     const host = ed.el.querySelector('#recEdPage');
     host.innerHTML = pageHtml(ed.page, 'is-editing') + '<span class="rec-guide" aria-hidden="true"></span>';
     if (ed.sel) markSelected();
+    drawSheetBar();
   }
   function markSelected() {
     const host = ed.el.querySelector('#recEdPage');
@@ -746,6 +850,14 @@
           ${isPhoto ? `<button type="button" data-frame>${framed ? '테두리 빼기' : '테두리 넣기'}</button>` : ''}
         </span>
       </span>`);
+    // 가장자리 가까이 있는 것을 고르면 막대가 페이지 밖으로 나가 잘렸다 — 페이지 안으로 밀어 넣는다
+    const bar = node.querySelector('.rec-sel__bar');
+    const page = host.querySelector('.rec-page');
+    if (bar && page) {
+      const b = bar.getBoundingClientRect(), pr = page.getBoundingClientRect();
+      const dx = b.left < pr.left + 6 ? pr.left + 6 - b.left : b.right > pr.right - 6 ? pr.right - 6 - b.right : 0;
+      if (dx) bar.style.marginLeft = `${dx}px`;
+    }
   }
   /**
    * 기록 사진은 처음에 정해진 칸 크기로 놓여 칸 모양대로 잘려 보였다.
@@ -796,8 +908,15 @@
       const tab = ed.stickerTab || 'basic';
       const DS = typeof DiaryStickers !== 'undefined' ? DiaryStickers : null;
       const mine = DS ? DS.mine() : [];
+      // 민무늬 하트·화살표는 모양 한 칸 — 누르면 아래에 색 동그라미가 나오고, 색을 누르면 붙는다
+      const groups = DS && DS.GROUPS ? DS.GROUPS : [];
+      const openGroup = groups.find(g => g.shape === ed.stickerGroup);
       const grid = tab === 'basic'
-        ? (DS ? DS.LIST.map(x => `<button type="button" class="rec-opt rec-opt--art" data-add-art="b:${x.key}" aria-label="${esc(x.label)} 스티커"><img src="${esc(DS.builtinUrl(x.key))}" alt="" draggable="false"></button>`).join('') : '')
+        ? (DS ? groups.map(g => {
+            const c = DS.groupColor(g.shape);
+            const on = openGroup === g;
+            return `<button type="button" class="rec-opt rec-opt--art${on ? ' is-on' : ''}" data-pick-group="${g.shape}" aria-expanded="${on}" aria-label="${esc(g.label)} 스티커, 색 고르기"><img src="${esc(DS.url(c.art))}" alt="" draggable="false"></button>`;
+          }).join('') + DS.LIST.map(x => `<button type="button" class="rec-opt rec-opt--art" data-add-art="b:${x.key}" aria-label="${esc(x.label)} 스티커"><img src="${esc(DS.builtinUrl(x.key))}" alt="" draggable="false"></button>`).join('') : '')
         : `<button type="button" class="rec-opt rec-opt--upload" data-upload="sticker" aria-label="스티커 올리기">+</button>` +
           mine.map(x => `<span class="rec-opt rec-opt--art rec-opt--mine"><button type="button" data-add-art="u:${esc(x.id)}" aria-label="내 스티커 붙이기"><img src="${esc(x.src)}" alt="" draggable="false"></button><button type="button" class="rec-opt__x" data-del-mine="${esc(x.id)}" aria-label="내 스티커에서 지우기">×</button></span>`).join('');
       p.innerHTML = `<div class="rec-stabs" role="tablist">
@@ -805,6 +924,10 @@
           <button type="button" role="tab" data-stab="mine" aria-selected="${tab === 'mine'}">내 스티커</button>
         </div>
         <div class="rec-opts rec-opts--scroll rec-opts--art">${grid}</div>
+        ${tab === 'basic' && openGroup ? `<div class="rec-swatches" role="group" aria-label="${esc(openGroup.label)} 색">
+          <span class="rec-swatches__label">${esc(openGroup.label)} 색</span>
+          ${openGroup.colors.map(c => `<button type="button" class="rec-swatch${DS.groupColor(openGroup.shape).key === c.key ? ' is-on' : ''}" style="--sw:${c.sw}" data-add-art="${c.art}" data-group-color="${openGroup.shape}:${c.key}" aria-label="${esc(c.label)} ${esc(openGroup.label)} 붙이기"></button>`).join('')}
+        </div>` : ''}
         ${tab === 'mine' ? '<p class="rec-songpick__hint">외부 사이트에서 받은 SVG·PNG를 업로드 해<br>다이어리를 꾸며보세요.</p>' : ''}`;
     } else if (ed.tool === 'song') {
       const sg = ed.page.song;
@@ -873,12 +996,32 @@
     }
     if (t.closest('[data-save]')) {
       const all = loadPages();
-      all[ed.entry.id] = ed.page;
+      if (ed.book) commitSheet();
+      all[ed.entry.id] = ed.book || ed.page;
       if (!savePages(all)) return;
       const el = ed.el, done = ed.onSaved; ed = null; closeLayer(el);
       renderFolder();
       if (done) done();
       toast('저장했어요');
+      return;
+    }
+    const sg = t.closest('[data-sheet-go]');
+    if (sg) { goSheet(ed.cur + Number(sg.dataset.sheetGo)); return; }
+    if (t.closest('[data-sheet-add]')) {
+      commitSheet();
+      ed.book.sheets.splice(ed.cur + 1, 0, { bg: ed.page.bg || 'cream', bgImg: ed.page.bgImg || '', items: [] });
+      goSheet(ed.cur + 1); pushHist();
+      toast(`${ed.cur + 1}쪽을 새로 넣었어요`);
+      return;
+    }
+    if (t.closest('[data-sheet-del]')) {
+      ask(`${ed.cur + 1}쪽을 지울까요?\n이 장에 꾸민 것도 같이 빠져요.`, '지우기', true).then(ok => {
+        if (!ok || !ed || ed.book.sheets.length < 2) return;
+        ed.book.sheets.splice(ed.cur, 1);
+        ed.cur = Math.min(ed.cur, ed.book.sheets.length - 1);
+        ed.page = sheetView(ed.book, ed.cur); ed.sel = null;
+        drawEditor(); drawPanel(); fitPhotos(); pushHist();
+      });
       return;
     }
     if (t.closest('[data-undo]')) { stepHist(-1); return; }
@@ -914,9 +1057,17 @@
     }
     const stab = t.closest('[data-stab]');
     if (stab) { ed.stickerTab = stab.dataset.stab; drawPanel(); return; }
+    const pg = t.closest('[data-pick-group]');
+    if (pg) { ed.stickerGroup = ed.stickerGroup === pg.dataset.pickGroup ? null : pg.dataset.pickGroup; drawPanel(); return; }
     const art = t.closest('[data-add-art]');
     if (art) {
       const key = art.dataset.addArt;
+      if (art.dataset.groupColor) {
+        // 고른 색을 기억해 둔다 — 다음에 열면 모양 칸이 이 색으로 보인다
+        const [shape, color] = art.dataset.groupColor.split(':');
+        DiaryStickers.setGroupColor(shape, color);
+        setTimeout(drawPanel, 0);
+      }
       const r = typeof DiaryStickers !== 'undefined' ? DiaryStickers.ratioOf(key) : 1;
       const w = r > 1.5 ? 0.14 : r < 0.5 ? 0.5 : 0.26;
       const h = w * r;
@@ -1082,10 +1233,15 @@
 
   function editText(it) {
     if (!it) return;
-    askText('글 고치기 (다 지우면 이 글이 빠져요)', it.text || '', '고치기').then(text => {
-      if (text == null || !ed) return;
+    const withFont = it.type === 'memo' || it.type === 'text';
+    askText('글 고치기 (다 지우면 이 글이 빠져요)', it.text || '', '고치기', withFont ? (it.font || '') : undefined).then(res => {
+      if (res == null || !ed) return;
+      const text = withFont ? res.text : res;
       if (!text.trim()) { ed.page.items = ed.page.items.filter(i => i.id !== it.id); ed.sel = null; }
-      else it.text = text.trim();
+      else {
+        it.text = text.trim();
+        if (withFont) { if (res.font) it.font = res.font; else delete it.font; }
+      }
       pushHist(); drawEditor();
     });
   }
@@ -1187,6 +1343,13 @@
   function wireCanvas(host) {
     const pts = new Map();
     let g = null;   // 지금 하는 동작
+    // 고른 것의 막대(삭제·맨 앞으로…)는 다른 곳을 누르면 사라진다 — 페이지 안 빈 곳은 아래 pointerdown 이,
+    // 페이지 밖(도구 줄·여백)은 여기서 놓는다
+    const shell = host.closest('.rec-editor') || host.parentElement;
+    if (shell) shell.addEventListener('pointerdown', (ev) => {
+      if (!ed || !ed.sel || host.contains(ev.target)) return;
+      ed.sel = null; markSelected();
+    });
     const pageRect = () => host.querySelector('.rec-page').getBoundingClientRect();
     const toPage = (cx, cy) => { const r = pageRect(); return { x: (cx - r.left) / r.width, y: (cy - r.top) / r.width, W: r.width }; };
     const center = (it) => ({ x: it.x + it.w / 2, y: it.y + it.h / 2 });
@@ -1304,7 +1467,21 @@
     const items = (c.entries() || []).filter(e => e.date >= meta.start && e.date <= meta.end)
       .sort((x, y) => x.date.localeCompare(y.date) || String(x.createdAt).localeCompare(String(y.createdAt)));
     const first = items.find(e => (e.body || '').trim()) || items[0] || {};
-    return { id: key, date: meta.start, meta, photos: items.flatMap(e => e.photos || []), body: first.body || '', location: first.location || null, title: meta.title || first.title || '' };
+    return { id: key, date: meta.start, meta, photos: items.flatMap(e => e.photos || []), body: first.body || '', location: first.location || null, title: meta.title || first.title || '', days: groupDays(items) };
+  }
+  /** 기록을 날짜별로 묶는다 — 노트 한 장(또는 몇 장)이 하루 */
+  function groupDays(items, only) {
+    const days = [];
+    items.forEach(e => {
+      const ph = (e.photos || []).filter(p => !only || only.has(p));
+      if (only && !ph.length) return;
+      let d = days[days.length - 1];
+      if (!d || d.date !== e.date) { d = { date: e.date, photos: [], body: '', location: null }; days.push(d); }
+      d.photos.push(...ph);
+      if (!d.body && (e.body || '').trim()) d.body = e.body;
+      if (!d.location && e.location) d.location = e.location;
+    });
+    return days;
   }
   function listDiaries() {
     const all = loadPages();
@@ -1317,20 +1494,42 @@
     if (!meta.end || meta.end === meta.start) return shortD(meta.start);
     return `${shortD(meta.start)}–${shortD(meta.end)}`;
   }
-  function diaryThumbHtml(c, d) { ctx = c; return pageHtml(d.page, 'rec-page--thumb'); }
+  function diaryThumbHtml(c, d) {
+    ctx = c;
+    const book = toBook(JSON.parse(JSON.stringify(d.page)));
+    return pageHtml(sheetView(book, 0), 'rec-page--thumb');
+  }
 
-  /** 새 다이어리 — 제목 + 하루/기간을 받는 작은 시트. 만들면 바로 꾸미기로 */
+  /** 새 다이어리 — 제목을 받고, 사진은 두 가지 중 하나로 채운다:
+   *  ① 날짜로: 하루/기간을 고르면 그 날짜에 올린 사진·글로 날마다 한 장씩
+   *  ② 사진 골라서: 올린 사진 중 직접 고른 것만, 찍은 날짜 순서로 날마다 한 장씩
+   *  만들면 바로 꾸미기로 */
   function createDiary(c, today, onSaved) {
     ctx = c;
     const el = openLayer('rec-diarynew', '다이어리 만들기');
-    let mode = 'day';
+    let mode = 'day';          // 'day' | 'range' (날짜로)
+    let source = 'date';       // 'date' | 'pick'
+    const picked = new Set();
+    // 앨범에서 바로 고른 사진 — 기록에 올린 게 아니라 이 다이어리 안에만(긴 변 900px JPEG로 줄여) 담긴다.
+    // 이 기기 저장 공간을 많이 쓰므로 한 번에 넣는 수를 제한한다
+    const ALBUM_MAX = 10;
+    const album = [];
+    // 사진이 있는 기록 — 최근 것부터
+    const withPhotos = () => (c.entries() || []).filter(e => (e.photos || []).length)
+      .sort((x, y) => y.date.localeCompare(x.date) || String(y.createdAt).localeCompare(String(x.createdAt)));
     el.innerHTML = headHtml('다이어리 만들기', '') + `
       <div class="rec-layer__body">
         <form class="rec-dnew" id="recDNew">
           <label class="rec-dnew__field"><span>제목</span>
             <input type="text" name="title" maxlength="30" placeholder="예: 파리 여행, 첫 수업 날, 생일" autocomplete="off">
           </label>
-          <div class="rec-dnew__field"><span>날짜</span>
+          <div class="rec-dnew__field"><span>사진 넣기</span>
+            <div class="rec-chips rec-dnew__mode" role="group" aria-label="사진을 넣는 방법">
+              <button type="button" class="rec-chip is-on" data-source="date" aria-pressed="true">날짜로</button>
+              <button type="button" class="rec-chip" data-source="pick" aria-pressed="false">사진 골라서</button>
+            </div>
+          </div>
+          <div class="rec-dnew__field" data-src-pane="date"><span>날짜</span>
             <div class="rec-chips rec-dnew__mode" role="group" aria-label="하루 또는 기간">
               <button type="button" class="rec-chip is-on" data-mode="day" aria-pressed="true">하루</button>
               <button type="button" class="rec-chip" data-mode="range" aria-pressed="false">기간</button>
@@ -1340,14 +1539,75 @@
               <span class="rec-dnew__tilde" hidden>~</span>
               <input type="date" name="end" value="${today}" max="${today}" aria-label="끝 날짜" hidden>
             </div>
+            <p class="rec-dnew__hint">그 날짜에 올린 사진과 글로 날마다 한 장씩 노트를 만들어 드려요.</p>
           </div>
-          <p class="rec-dnew__hint">그 날짜에 남긴 사진과 글로 첫 장을 만들어 드려요.<br>사진·글·스티커·노래는 꾸미기에서 추가할 수 있어요.</p>
+          <div class="rec-dnew__field" data-src-pane="pick" hidden><span>사진 고르기 <em class="rec-dnew__count" id="recDPickN"></em></span>
+            <button type="button" class="rec-dnew__album" data-album>+ 앨범에서 고르기</button>
+            <input type="file" accept="image/*" multiple id="recDAlbum" hidden>
+            <div class="rec-dpick" id="recDPick"></div>
+            <p class="rec-dnew__hint">기록에 올린 사진은 찍은 날짜 순서대로 날마다 한 장씩,<br>앨범에서 고른 사진은 그 뒤에 고른 순서대로 담아요(한 번에 ${ALBUM_MAX}장까지).</p>
+          </div>
+          <p class="rec-dnew__hint">사진·글·스티커·노래는 꾸미기에서 더 넣을 수 있어요. 장도 꾸미기에서 더하고 뺄 수 있어요.</p>
           <button type="submit" class="rec-dnew__go">만들고 꾸미기</button>
         </form>
       </div>`;
     const form = el.querySelector('#recDNew');
+    const drawPick = () => {
+      const grid = el.querySelector('#recDPick');
+      const list = withPhotos();
+      const albumTiles = album.map((a, i) => `<button type="button" class="rec-dpick__it is-on is-album" data-album-del="${i}" aria-label="앨범 사진 빼기">
+          <img src="${a.src}" alt="" draggable="false"><i>앨범</i><b aria-hidden="true">✓</b></button>`).join('');
+      grid.innerHTML = albumTiles + (list.length ? list.map(e => (e.photos || []).map(p => {
+        const url = c.photoUrl(p);
+        const on = picked.has(p);
+        return `<button type="button" class="rec-dpick__it${on ? ' is-on' : ''}" data-pick="${esc(p)}" aria-pressed="${on}" aria-label="${esc(e.date)} 사진">
+          ${url ? `<img src="${esc(url)}" alt="" loading="lazy" draggable="false">` : '<span class="rec-dpick__ph"></span>'}
+          <i>${esc(e.date.slice(5).replace('-', '.'))}</i><b aria-hidden="true">✓</b></button>`;
+      }).join('')).join('') : (album.length ? '' : '<p class="rec-dnew__hint">아직 기록에 올린 사진이 없어요. 앨범에서 골라 보세요.</p>'));
+      countPicked();
+    };
+    const countPicked = () => { const n = picked.size + album.length; el.querySelector('#recDPickN').textContent = n ? `${n}장` : ''; };
+    el.querySelector('#recDAlbum').addEventListener('change', async (ev) => {
+      const files = [...(ev.target.files || [])];
+      ev.target.value = '';
+      if (!files.length) return;
+      const room = ALBUM_MAX - album.length;
+      if (room <= 0) { toast(`앨범 사진은 한 번에 ${ALBUM_MAX}장까지 넣을 수 있어요`); return; }
+      if (files.length > room) toast(`앨범 사진은 ${ALBUM_MAX}장까지라 앞의 ${room}장만 넣었어요`);
+      for (const f of files.slice(0, room)) {
+        try {
+          let ready = f;
+          if (window.HeicFix) ready = await HeicFix.prepare(f);   // 아이폰 HEIC → JPEG(필요할 때만)
+          const { data } = await shrink(ready, 900);
+          album.push({ src: data });
+        } catch (e) { toast('읽지 못한 사진이 있어요. JPG·PNG로 다시 골라 주세요.'); }
+      }
+      drawPick();
+    });
+    const onPhotos = () => { if (el.isConnected && source === 'pick') drawPick(); else if (!el.isConnected) document.removeEventListener('record:photos', onPhotos); };
+    document.addEventListener('record:photos', onPhotos);
     el.addEventListener('click', (ev) => {
-      if (ev.target.closest('[data-close]')) { closeLayer(el); return; }
+      if (ev.target.closest('[data-close]')) { document.removeEventListener('record:photos', onPhotos); closeLayer(el); return; }
+      if (ev.target.closest('[data-album]')) { el.querySelector('#recDAlbum').click(); return; }
+      const ad = ev.target.closest('[data-album-del]');
+      if (ad) { album.splice(Number(ad.dataset.albumDel), 1); drawPick(); return; }
+      const pk = ev.target.closest('[data-pick]');
+      if (pk) {
+        const p = pk.dataset.pick;
+        if (picked.has(p)) picked.delete(p); else picked.add(p);
+        const on = picked.has(p);
+        pk.classList.toggle('is-on', on); pk.setAttribute('aria-pressed', String(on));
+        countPicked();
+        return;
+      }
+      const sc = ev.target.closest('[data-source]');
+      if (sc) {
+        source = sc.dataset.source;
+        el.querySelectorAll('[data-source]').forEach(b => { const on = b.dataset.source === source; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
+        el.querySelectorAll('[data-src-pane]').forEach(pn => { pn.hidden = pn.dataset.srcPane !== source; });
+        if (source === 'pick') drawPick();
+        return;
+      }
       const m = ev.target.closest('[data-mode]');
       if (!m) return;
       mode = m.dataset.mode;
@@ -1359,12 +1619,28 @@
     form.elements.start.addEventListener('change', () => { if (form.elements.end.value < form.elements.start.value) form.elements.end.value = form.elements.start.value; form.elements.end.min = form.elements.start.value; });
     form.addEventListener('submit', (ev) => {
       ev.preventDefault();
-      const start = form.elements.start.value || today;
-      const end = mode === 'range' ? (form.elements.end.value || start) : start;
-      const meta = { title: form.elements.title.value.trim(), start, end: end < start ? start : end };
+      const title = form.elements.title.value.trim();
       const key = 'diary:' + uid();
+      let entry;
+      if (source === 'pick') {
+        if (!picked.size && !album.length) { toast('넣을 사진을 골라 주세요'); return; }
+        // 고른 사진의 기록만, 오래된 날부터. 앨범 사진은 그 뒤에 고른 순서대로
+        const items = withPhotos().filter(e => (e.photos || []).some(p => picked.has(p)))
+          .sort((x, y) => x.date.localeCompare(y.date) || String(x.createdAt).localeCompare(String(y.createdAt)));
+        const days = groupDays(items, picked);
+        const recPhotos = days.flatMap(d => d.photos);
+        if (album.length) days.push({ date: '', photos: album.slice(), body: '', location: null });
+        const dated = days.filter(d => d.date);
+        const meta = { title, start: dated.length ? dated[0].date : today, end: dated.length ? dated[dated.length - 1].date : today };
+        entry = { id: key, date: meta.start, meta, photos: recPhotos, body: '', location: dated.length ? dated[0].location : null, title, days };
+      } else {
+        const start = form.elements.start.value || today;
+        const end = mode === 'range' ? (form.elements.end.value || start) : start;
+        entry = rangeEntry(c, key, { title, start, end: end < start ? start : end });
+      }
+      document.removeEventListener('record:photos', onPhotos);
       closeLayer(el);
-      openEditor(rangeEntry(c, key, meta), onSaved);
+      openEditor(entry, onSaved);
     });
     setTimeout(() => form.elements.title.focus(), 350);
   }
@@ -1393,9 +1669,12 @@
     ctx = c;
     if (!loadPages()[key]) return;
     const el = openLayer('rec-diaryview', '다이어리');
+    let at = 0, book = null, flipping = false;
     const draw = () => {
       const pg = loadPages()[key];
       if (!pg) return null;
+      book = toBook(JSON.parse(JSON.stringify(pg)));
+      at = Math.min(at, book.sheets.length - 1);
       const meta = metaOf(key, pg);
       const sg = pg.song;
       el.innerHTML = headHtml('Diary', '<button type="button" class="rec-top__action rec-top__action--edit" data-edit-day aria-label="수정하기"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg></button>') + `
@@ -1413,7 +1692,16 @@
               <span class="rec-songbar__ic" data-song-ic>▶</span>
             </button>` : ''}
           </div>
-          <div class="rec-diaryview__page">${pageHtml(pg)}</div>
+          <div class="rec-book" data-book>
+            <div class="rec-book__stage rec-diaryview__page" data-book-stage>
+              <div class="rec-book__sheet" data-book-sheet>${pageHtml(sheetView(book, at))}</div>
+            </div>
+            ${book.sheets.length > 1 ? `<div class="rec-book__nav">
+              <button type="button" data-flip="-1" aria-label="앞 장" ${at <= 0 ? 'disabled' : ''}>‹</button>
+              <span data-book-n>${at + 1} / ${book.sheets.length}</span>
+              <button type="button" data-flip="1" aria-label="다음 장" ${at >= book.sheets.length - 1 ? 'disabled' : ''}>›</button>
+            </div>` : ''}
+          </div>
           <button type="button" class="rec-diaryview__del" data-del-diary>이 다이어리 지우기</button>
         </div>`;
       return sg;
@@ -1433,10 +1721,53 @@
       else if (typeof SongEngine !== 'undefined') SongEngine.fetchPreviewUrl(sg.name, sg.artist).then(start);
     };
     play(draw());
+    /* 장 넘기기 — 옆으로 민다. 다음 장: 지금 장이 왼쪽으로 빠지고 다음 장이 오른쪽에서 들어온다 / 앞 장: 반대 */
+    const syncNav = () => {
+      const n = el.querySelector('[data-book-n]'); if (n) n.textContent = `${at + 1} / ${book.sheets.length}`;
+      const p = el.querySelector('[data-flip="-1"]'), q = el.querySelector('[data-flip="1"]');
+      if (p) p.disabled = at <= 0; if (q) q.disabled = at >= book.sheets.length - 1;
+    };
+    const flip = (dir) => {
+      const to = at + dir;
+      if (flipping || !book || to < 0 || to >= book.sheets.length) return;
+      const stage = el.querySelector('[data-book-stage]');
+      const base = el.querySelector('[data-book-sheet]');
+      if (!stage || !base) return;
+      flipping = true;
+      const out = document.createElement('div');
+      out.className = 'rec-book__out';
+      out.innerHTML = base.innerHTML;          // 지금 장을 위에 얹어 밀어낸다
+      stage.appendChild(out);
+      base.innerHTML = pageHtml(sheetView(book, to));
+      const off = (d) => `translateX(calc(${d * 100}% + ${d * 16}px))`;
+      base.style.transition = 'none';
+      base.style.transform = off(dir);
+      void base.offsetWidth;
+      base.style.transition = out.style.transition = 'transform 360ms cubic-bezier(.3, .7, .2, 1)';
+      base.style.transform = 'translateX(0)';
+      out.style.transform = off(-dir);
+      let doneOnce = false;
+      const done = () => {
+        if (doneOnce) return; doneOnce = true;
+        out.remove(); base.style.transition = base.style.transform = '';
+        at = to; flipping = false; syncNav();
+      };
+      base.addEventListener('transitionend', done, { once: true });
+      setTimeout(done, 600);
+    };
+    let fx = 0, fy = 0, fdown = false;
+    el.addEventListener('pointerdown', (ev) => { if (ev.target.closest('[data-book-stage]')) { fdown = true; fx = ev.clientX; fy = ev.clientY; } });
+    el.addEventListener('pointerup', (ev) => {
+      if (!fdown) return; fdown = false;
+      const dx = ev.clientX - fx, dy = ev.clientY - fy;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) flip(dx < 0 ? 1 : -1);
+    });
+    el.addEventListener('pointercancel', () => { fdown = false; });
     // 노래 스티커를 누르면 그 자리에서 숨기거나 노래를 뺄 수 있다(꾸미기에 들어가지 않아도)
     const closeSongMenu = () => el.querySelectorAll('.rec-songmenu').forEach(n => n.remove());
     const updateSong = (fn) => {
-      const all = loadPages(); const pg = all[key]; if (!pg) return;
+      const all = loadPages(); if (!all[key]) return;
+      const pg = toBook(all[key]); all[key] = pg;
       fn(pg); savePages(all); draw(); if (onChange) onChange();
     };
     el.addEventListener('click', (ev) => {
@@ -1446,13 +1777,13 @@
         closeSongMenu();
         if (act === 'hide') {
           const wasPlaying = diaryAudio && !diaryAudio.paused;
-          updateSong(pg => { pg.items = (pg.items || []).filter(i => i.type !== 'song'); if (pg.song) pg.song.hidden = true; });
+          updateSong(pg => { pg.sheets.forEach(sh => { sh.items = (sh.items || []).filter(i => i.type !== 'song'); }); if (pg.song) pg.song.hidden = true; });
           setPlaying(!!wasPlaying);
         } else if (act === 'remove') {
           ask('이 다이어리에서 노래를 뺄까요?', '빼기', true).then(ok => {
             if (!ok) return;
             stopDiarySong();
-            updateSong(pg => { pg.items = (pg.items || []).filter(i => i.type !== 'song'); pg.song = null; });
+            updateSong(pg => { pg.sheets.forEach(sh => { sh.items = (sh.items || []).filter(i => i.type !== 'song'); }); pg.song = null; });
           });
         }
         return;
@@ -1468,6 +1799,8 @@
         return;
       }
       closeSongMenu();
+      const fb = ev.target.closest('[data-flip]');
+      if (fb) { flip(Number(fb.dataset.flip)); return; }
       if (ev.target.closest('[data-close]')) { stopDiarySong(); closeLayer(el); if (onChange) onChange(); return; }
       if (ev.target.closest('[data-song-toggle]')) {
         if (diaryAudio && !diaryAudio.paused) { diaryAudio.pause(); setPlaying(false); }

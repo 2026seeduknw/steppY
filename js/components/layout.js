@@ -18,7 +18,6 @@ const TAB_ICONS = {
   credits: '<path d="M6.2 2.8h8l4 4v14.4h-12z"/><path d="m9.3 13.2 1.9 1.9 3.8-3.8"/>',
   saved: '<path d="M6.6 3.6h10.8a1 1 0 0 1 1 1v16l-6.4-4.2-6.400 4.200v-16a1 1 0 0 1 1-1z"/>',
   journal: '<path d="M5.4 3.4h9.2l4 4v13.2H5.4z"/><path d="M8.7 11.4h6.6M8.7 15.1h4.4"/>',
-  report: '<rect x="4.6" y="10.4" width="14.8" height="9.8" rx="2.4"/><path d="M8.2 10.4V7.7a3.8 3.8 0 0 1 7.6 0v2.7"/>',
   consult: '<path d="M4 5.2h16v10.4H9.4L4 19.8z"/>'
 };
 
@@ -31,7 +30,6 @@ const APP_TABS = [
   // 내 저장 — 찜한 학교 비교표와 D-Day 체크리스트. 학교를 고르는 동안에도, 확정한 뒤에도 쓴다.
   { key: 'saved', label: '내 저장', href: 'saved.html' },
   { key: 'journal', label: '기록하기', href: 'journal.html' },
-  { key: 'report', label: '교환보고서', href: 'report.html' },
   { key: 'consult', label: '멘토', href: 'consult.html' }
 ];
 
@@ -41,11 +39,8 @@ const PAGE_TITLES = {
   prepare: '교환 준비하기',
   credits: '학점 인정',
   saved: '내 저장',
-  'major-matching': '전공 매칭',
   journal: '기록하기',
-  report: '교환보고서',
-  consult: 'Talky',
-  reviews: '국가별 후기'
+  consult: 'Talky'
 };
 
 /**
@@ -57,7 +52,7 @@ const PAGE_TITLES = {
  *   returned  — 귀국일이 지났다. 귀국신고 → 경험보고서 → 성적표 → 학점인정이 남아 있어서
  *               학점 인정 탭이 첫 자리로 온다(그 화면 맨 위에 귀국 후 할 일이 뜬다).
  *
- * 교환보고서는 어느 단계의 탭에도 없다 — 화면(report.html)은 남아 있다. 내 저장은 멘토 앞에 둔다.
+ * 내 저장은 멘토 앞에 둔다. (교환보고서·국가별 후기·옛 전공 매칭 화면은 2026-12-03에 지웠다)
  * (departure.js가 layout.js보다 먼저 실려 있다. 혹시 없으면 출국 전으로 본다)
  */
 const TABS_BY_STAGE = {
@@ -357,10 +352,9 @@ function renderTabBar(activeKey) {
         const isHomeSlot = tab.key === 'home';
         const href = isHomeSlot ? slot.href : tab.href;
         const label = isHomeSlot ? slot.label : tab.label;
-        // 교환 준비하기/전공 매칭은 각각 홈/학점 인정 탭 자리에서 열린다
+        // 교환 준비하기는 홈 탭 자리에서 열린다
         const isActive = activeKey === tab.key
-          || (isHomeSlot && activeKey === 'prepare')
-          || (tab.key === 'credits' && activeKey === 'major-matching');
+          || (isHomeSlot && activeKey === 'prepare');
         // 라벨은 화면에 쓰지 않는다(아이콘만). 이름은 aria-label로만 남겨
         // 스크린리더와 접근성 검사에서는 계속 읽히게 한다.
         return `

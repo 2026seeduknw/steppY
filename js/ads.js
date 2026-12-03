@@ -35,7 +35,6 @@ const Ads = {
   SLOT_AFTER: {
     search: '#schoolPager',
     credits: '#matchList',
-    'major-matching': '#matchList',
     // 로그인 전에는 목록 대신 잠금 미리보기가 그려진다 — 그 아래에 둔다
     consult: '#mentorList, #mentorQaPanel .mentor-preview'
   },

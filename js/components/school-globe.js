@@ -31,7 +31,8 @@ const SchoolGlobe = (function () {
   let host = null, canvas = null, ctx = null, layer = null, labelLayer = null, pop = null, opts = {};
   let tex = null, texW = 0, texH = 0;          // 지도 픽셀(Uint32)
   let size = 0, res = 0;                        // css 크기, 그리는 해상도
-  let lon0 = 10, lat0 = 30, zi = 0;             // 화면 가운데의 경도·위도, 확대 단계
+  let lon0 = 10, lat0 = 30, zi = 0;             // 화면 가운데의 경도·위도, 확대 단계(목표)
+  let zoom = 1;                                 // 지금 배율 — 단계 사이를 부드럽게 옮겨 간다(setZoom)
   let schools = [];
   let dirty = false, raf = 0;
 
@@ -120,7 +121,14 @@ const SchoolGlobe = (function () {
     const a = mask[y0 * texW + xa], b = mask[y0 * texW + xb], c = mask[y1 * texW + xa], d = mask[y1 * texW + xb];
     return (a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty;
   }
-  const OCEAN = [205, 227, 236], GRID = [221, 236, 242], LAND = [246, 240, 224], COAST = [150, 178, 170];
+  /* 색 — 연한 파스텔 바다 + 아이보리 땅(2026-11-26 정함).
+     땅은 예전 아이보리 [246,240,224]보다 하얗고 노란기를 뺀 값. 예전 바다는 [205,227,236] */
+  const PAL = {
+    ocean: [218, 234, 245], grid: [230, 242, 249], land: [249, 247, 241], coast: [176, 202, 194],
+    state: 'rgba(110, 132, 122, 0.30)',     // 미국 주 경계
+    country: 'rgba(96, 120, 110, 0.50)'     // 나라 경계
+  };
+  const OCEAN = PAL.ocean, GRID = PAL.grid, LAND = PAL.land, COAST = PAL.coast;
 
   let borders = null;   // { countries: [[lon,lat,…]×100], usStates: [...] }
   function loadBorders() {
@@ -157,12 +165,12 @@ const SchoolGlobe = (function () {
     if (!borders) return;
     const scale = canvas.width / size;
     // 미국 주 경계는 나라 경계보다 옅고 가늘게 — 나라 경계가 위에 오도록 먼저 긋는다
-    strokeLines(borders.usStates, scale, 'rgba(96, 108, 102, 0.38)', ZOOMS[zi] >= 1.8 ? 0.7 : 0.5);
-    strokeLines(borders.countries, scale, 'rgba(78, 90, 84, 0.62)', ZOOMS[zi] >= 1.8 ? 1 : 0.8);
+    strokeLines(borders.usStates, scale, PAL.state, zoom >= 1.8 ? 0.7 : 0.5);
+    strokeLines(borders.countries, scale, PAL.country, zoom >= 1.8 ? 1 : 0.8);
   }
 
   /* ------------------------------------------------------------ 투영 */
-  const radius = () => (size / 2 - 6) * ZOOMS[zi];
+  const radius = () => (size / 2 - 6) * zoom;
 
   /** 위도·경도 → 화면 좌표(css px). 뒤편이면 null */
   function project(lat, lon) {
@@ -177,14 +185,28 @@ const SchoolGlobe = (function () {
     return { x: px, y: py, depth: cosc };
   }
 
+  /** Math.atan2 근사 — 최대 오차 약 0.0015 rad */
+  function atan2f(y, x) {
+    const ax = Math.abs(x), ay = Math.abs(y);
+    const mx = ax > ay ? ax : ay;
+    if (mx === 0) return 0;
+    const a = (ax < ay ? ax : ay) / mx, s = a * a;
+    let r = ((-0.0464964749 * s + 0.15931422) * s - 0.327622764) * s * a + a;
+    if (ay > ax) r = 1.57079637 - r;
+    if (x < 0) r = 3.14159274 - r;
+    return y < 0 ? -r : r;
+  }
+  let imgBuf = null, outBuf = null;
+
   function drawEarth() {
     if (!mask || !res) return;
     // 끄는 동안에는 절반 해상도로 빠르게, 손을 떼면 원래 해상도로 다시 그린다(움직일 때 끊기지 않게)
-    const want = drag && moved ? Math.min(400, Math.round(res / 2)) : res;
+    const want = isMoving() ? Math.min(400, Math.round(res / 2)) : res;
     if (canvas.width !== want) canvas.width = canvas.height = want;
     const res_ = want;
-    const img = ctx.createImageData(res_, res_);
-    const out = new Uint32Array(img.data.buffer);
+    if (!imgBuf || imgBuf.width !== res_) { imgBuf = ctx.createImageData(res_, res_); outBuf = new Uint32Array(imgBuf.data.buffer); }
+    const img = imgBuf, out = outBuf;
+    out.fill(0);
     const scale = res_ / size;
     const R = radius() * scale, c = res_ / 2;
     const φ0 = lat0 * D2R, sφ0 = Math.sin(φ0), cφ0 = Math.cos(φ0);
@@ -198,8 +220,10 @@ const SchoolGlobe = (function () {
         const d2 = X * X + Y * Y;
         if (d2 > r2) continue;
         const nx = X / R, ny = Y / R, nz = Math.sqrt(1 - d2 / r2);
-        const lat = Math.asin(nz * sφ0 + ny * cφ0);
-        let lon = λ0 + Math.atan2(nx, nz * cφ0 - ny * sφ0);
+        // 화면 한 점 → 위도·경도. asin·atan2가 이 반복의 대부분이라 근사식으로(오차 0.1°, 지도 한 칸 0.35°보다 작다)
+        const sz = nz * sφ0 + ny * cφ0;
+        const lat = atan2f(sz, Math.sqrt(Math.max(0, 1 - sz * sz)));
+        let lon = λ0 + atan2f(nx, nz * cφ0 - ny * sφ0);
         let u = ((lon / (2 * Math.PI)) + 0.5) % 1; if (u < 0) u += 1;
         const v = 0.5 - lat / Math.PI;
         const m = maskAt(u, v);
@@ -214,7 +238,7 @@ const SchoolGlobe = (function () {
           const dn = Math.abs(lonD - Math.round(lonD / 30) * 30) * D2R * R * Math.cos(lat);
           if (Math.min(dl, dn) < 0.7) { r = GRID[0]; g = GRID[1]; b = GRID[2]; }
         }
-        const cw = 0.06 / Math.max(1, ZOOMS[zi] * 0.6);
+        const cw = 0.06 / Math.max(1, zoom * 0.6);
         if (edge < cw) { const k = 1 - edge / cw; r += (COAST[0] - r) * k; g += (COAST[1] - g) * k; b += (COAST[2] - b) * k; }
         const shade = 0.94 + 0.06 * nz;   // 가장자리만 아주 살짝
         out[py * res_ + px] = (255 << 24) | (((b * shade) & 255) << 16) | (((g * shade) & 255) << 8) | ((r * shade) & 255);
@@ -246,19 +270,46 @@ const SchoolGlobe = (function () {
       if (near) near.list.push(s);
       else groups.push({ x: p.x, y: p.y, depth: p.depth, list: [s] });
     });
-    layer.innerHTML = groups.map((g, i) => {
+    // 로고 버튼은 학교마다 한 번만 만들고, 끌 때는 자리(transform)만 옮긴다.
+    // 예전에는 프레임마다 전부 새로 만들어 이미지가 다시 디코딩되며 끊겼다.
+    const keep = new Set();
+    groups.forEach((g, i) => {
       const s = g.list[0], more = g.list.length - 1;
+      let b = logoNodes.get(s.id);
+      if (!b) {
+        b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'sglobe__logo';
+        b.setAttribute('role', 'listitem');
+        b.innerHTML = logoInner(s);
+        b._more = 0;
+        const img = b.querySelector('img');
+        // 흰 글자 로고는 흰 동그라미 위에서 안 보인다 — 진한 바탕으로(logo-fit.js isLightLogo)
+        if (img) {
+          const check = () => { if (typeof isLightLogo === 'function' && isLightLogo(img)) b.classList.add('is-light'); };
+          if (img.complete && img.naturalWidth) check(); else img.addEventListener('load', check, { once: true });
+        }
+        layer.appendChild(b);
+        logoNodes.set(s.id, b);
+      }
+      if (b._more !== more) {
+        b._more = more;
+        b.classList.toggle('has-more', more > 0);
+        const tag = b.querySelector('.sglobe__more');
+        if (more && !tag) b.insertAdjacentHTML('beforeend', `<b class="sglobe__more">+${more}</b>`);
+        else if (more) tag.textContent = `+${more}`;
+        else if (tag) tag.remove();
+        b.setAttribute('aria-label', `${s.name}${more ? ` 외 ${more}곳` : ''}`);
+      }
+      b.dataset.g = i;
       const sc = 0.75 + 0.25 * g.depth;
-      return `<button type="button" class="sglobe__logo${more ? ' has-more' : ''}" role="listitem" data-g="${i}"
-        style="transform:translate(${(g.x - LOGO / 2).toFixed(1)}px,${(g.y - LOGO / 2).toFixed(1)}px) scale(${sc.toFixed(2)});z-index:${Math.round(g.depth * 100)}"
-        aria-label="${s.name}${more ? ` 외 ${more}곳` : ''}">${logoInner(s)}${more ? `<b class="sglobe__more">+${more}</b>` : ''}</button>`;
-    }).join('');
-    // 흰 글자 로고는 흰 동그라미 위에서 안 보인다 — 진한 바탕으로(logo-fit.js isLightLogo)
-    layer.querySelectorAll('img').forEach(img => {
-      const check = () => { if (typeof isLightLogo === 'function' && isLightLogo(img)) img.parentElement.classList.add('is-light'); };
-      if (img.complete && img.naturalWidth) check(); else img.addEventListener('load', check, { once: true });
+      b.style.transform = `translate(${(g.x - LOGO / 2).toFixed(1)}px,${(g.y - LOGO / 2).toFixed(1)}px) scale(${sc.toFixed(2)})`;
+      b.style.zIndex = Math.round(g.depth * 100);
+      keep.add(s.id);
     });
+    for (const [id, b] of logoNodes) if (!keep.has(id)) { b.remove(); logoNodes.delete(id); }
   }
+  const logoNodes = new Map();   // 학교 id → 로고 버튼
 
   /* ------------------------------------------------------------ 이름표(대륙 · 나라 · 도시) */
   // 대륙 이름 자리 — 학교 좌표 평균은 '아시아/오세아니아'처럼 넓은 묶음에서 바다 한가운데로 가서 고정해 둔다
@@ -301,6 +352,7 @@ const SchoolGlobe = (function () {
     });
     return best;
   }
+  let labelCache = null;
   function placeLabels() {
     if (!labelLayer) return;
     // 이미 차지한 자리 — 로고(지름 LOGO)부터 넣어 두고, 이름표를 하나씩 넣으며 겹치면 건너뛴다
@@ -320,7 +372,7 @@ const SchoolGlobe = (function () {
         if (box.l < 2 || box.t < 2 || box.r > size - 2 || box.b > size - 2) continue;
         // 지구 가장자리 밖으로 삐져나가지 않게
         const R = radius(), mx = size / 2, my = size / 2;
-        if (Math.hypot(Math.max(Math.abs(box.l - mx), Math.abs(box.r - mx)), Math.max(Math.abs(box.t - my), Math.abs(box.b - my))) > R * 1.02 && ZOOMS[zi] === 1) continue;
+        if (Math.hypot(Math.max(Math.abs(box.l - mx), Math.abs(box.r - mx)), Math.max(Math.abs(box.t - my), Math.abs(box.b - my))) > R * 1.02 && zoom === 1) continue;
         if (hit(box)) continue;
         taken.push(box);
         out.push(`<span class="sglobe__label sglobe__label--${kind}" style="transform:translate(${(cx - w / 2).toFixed(1)}px,${(cy - h / 2).toFixed(1)}px);font-size:${fs}px;opacity:${(0.55 + 0.45 * p.depth).toFixed(2)}">${text}</span>`);
@@ -328,22 +380,34 @@ const SchoolGlobe = (function () {
       }
     };
     const z = ZOOMS[zi];
-    if (zi === 0) {
-      // 대륙 — 지금 목록에 학교가 있는 대륙만
+    // 이름표 자리(학교 평균 위치)는 학교 목록이 바뀔 때만 다시 구한다 — 끄는 동안 프레임마다 구하면 무겁다
+    if (!labelCache) {
       const used = new Set(schools.filter(sc => typeof sc.lat === 'number').map(sc => nearestContinent(sc).name));
-      CONTINENTS.filter(c => used.has(c.name)).forEach(c => tryPlace(c.name, c.lat, c.lon, 'continent', 13));
+      labelCache = {
+        continents: CONTINENTS.filter(c => used.has(c.name)),
+        countries: centroids(sc => sc.country).sort((a, b) => b.n - a.n),
+        cities: null
+      };
     }
+    // 대륙 — 지금 목록에 학교가 있는 대륙만
+    if (zi === 0) labelCache.continents.forEach(c => tryPlace(c.name, c.lat, c.lon, 'continent', 13));
     // 나라 — 학교가 많은 나라부터 자리를 준다
-    centroids(sc => sc.country).sort((a, b) => b.n - a.n).forEach(c => tryPlace(c.name, c.lat, c.lon, 'country', z >= 3 ? 11.5 : 10.5));
+    labelCache.countries.forEach(c => tryPlace(c.name, c.lat, c.lon, 'country', z >= 3 ? 11.5 : 10.5));
     // 도시 — 많이 확대했을 때만
-    if (z >= 3) centroids(sc => sc.city).sort((a, b) => b.n - a.n).forEach(c => tryPlace(c.name, c.lat, c.lon, 'city', 9.5));
+    if (z >= 3) {
+      if (!labelCache.cities) labelCache.cities = centroids(sc => sc.city).sort((a, b) => b.n - a.n);
+      labelCache.cities.forEach(c => tryPlace(c.name, c.lat, c.lon, 'city', 9.5));
+    }
     labelLayer.innerHTML = out.join('');
   }
 
-  function render() {
+  function render(now) {
     raf = 0;
     if (!dirty) return;
     dirty = false;
+    now = now || performance.now();
+    stepZoom(now);
+    stepInertia(now);
     measure();
     drawEarth();
     placeLogos();
@@ -352,9 +416,40 @@ const SchoolGlobe = (function () {
   function request() { dirty = true; if (!raf) raf = requestAnimationFrame(render); }
 
   /* ------------------------------------------------------------ 조작 */
+  /* 확대·축소는 단계 사이를 0.32초에 걸쳐 옮겨 간다(배율과 가운데를 함께). 예전에는 한 번에 뛰어 어디로 갔는지 놓쳤다 */
+  let zoomAnim = null, inertia = null;
+  const isMoving = () => !!((drag && moved) || zoomAnim || inertia);
+  const ease = (t) => 1 - Math.pow(1 - t, 3);
+  function stepZoom(now) {
+    if (!zoomAnim) return;
+    const a = zoomAnim, t = Math.min(1, (now - a.t0) / 320), k = ease(t);
+    zoom = a.z0 + (a.z1 - a.z0) * k;
+    lat0 = a.lat0 + (a.lat1 - a.lat0) * k;
+    lon0 = a.lon0 + a.dlon * k;
+    if (t >= 1) zoomAnim = null;
+    dirty = true;   // 다음 프레임도 그린다(끝난 프레임은 원래 해상도로 한 번 더)
+    if (!raf) raf = requestAnimationFrame(render);
+  }
+  /* 손을 떼면 끌던 속도로 조금 더 돌다가 멈춘다 */
+  function stepInertia(now) {
+    if (!inertia) return;
+    const dt = Math.min(48, now - inertia.t);
+    inertia.t = now;
+    lon0 += inertia.vx * dt;
+    lat0 = Math.max(-80, Math.min(80, lat0 + inertia.vy * dt));
+    const decay = Math.exp(-dt / 280);
+    inertia.vx *= decay; inertia.vy *= decay;
+    if (Math.hypot(inertia.vx, inertia.vy) < 0.0015) inertia = null;
+    dirty = true;
+    if (!raf) raf = requestAnimationFrame(render);
+  }
+
   function setZoom(next, focus) {
     zi = Math.max(0, Math.min(ZOOMS.length - 1, next));
-    if (focus) { lat0 = Math.max(-80, Math.min(80, focus.lat)); lon0 = focus.lon; }
+    inertia = null;
+    const lat1 = focus ? Math.max(-80, Math.min(80, focus.lat)) : lat0;
+    const dlon = focus ? ((((focus.lon - lon0) % 360) + 540) % 360) - 180 : 0;   // 짧은 쪽으로 돈다
+    zoomAnim = { t0: performance.now(), z0: zoom, z1: ZOOMS[zi], lat0, lat1, lon0, dlon };
     host.querySelector('[data-zoom="-1"]').disabled = zi === 0;
     host.querySelector('[data-zoom="1"]').disabled = zi === ZOOMS.length - 1;
     closePop();
@@ -365,7 +460,8 @@ const SchoolGlobe = (function () {
   function wireDrag() {
     const stage = host.querySelector('.sglobe__stage');
     stage.addEventListener('pointerdown', (e) => {
-      drag = { x: e.clientX, y: e.clientY, lon: lon0, lat: lat0 };
+      inertia = null;
+      drag = { x: e.clientX, y: e.clientY, lon: lon0, lat: lat0, hist: [] };
       moved = false;
     });
     window.addEventListener('pointermove', (e) => {
@@ -377,13 +473,39 @@ const SchoolGlobe = (function () {
       const k = 180 / Math.PI / radius();
       lon0 = drag.lon - dx * k;
       lat0 = Math.max(-80, Math.min(80, drag.lat + dy * k));
+      // 최근 0.1초의 움직임으로 손을 뗄 때 속도를 잰다
+      const t = performance.now();
+      drag.hist.push({ t, lon: lon0, lat: lat0 });
+      while (drag.hist.length > 2 && t - drag.hist[0].t > 100) drag.hist.shift();
       request();
     }, { passive: false });
-    const end = () => { if (!drag) return; const wasMoving = moved; drag = null; if (wasMoving) request(); };   // 손을 떼면 선명하게 다시
+    const end = () => {
+      if (!drag) return;
+      const wasMoving = moved, h = drag.hist;
+      drag = null;
+      if (!wasMoving) return;
+      const a = h[0], b = h[h.length - 1];
+      const dt = b && a ? b.t - a.t : 0;
+      // 마지막 움직임이 최근이고 충분히 빠를 때만 미끄러진다(멈췄다 떼면 그 자리에)
+      if (dt > 10 && performance.now() - b.t < 60) {
+        const vx = (b.lon - a.lon) / dt, vy = (b.lat - a.lat) / dt;
+        if (Math.hypot(vx, vy) > 0.01) inertia = { vx, vy, t: performance.now() };
+      }
+      request();   // 손을 떼면 선명하게 다시
+    };
     window.addEventListener('pointerup', end);
     window.addEventListener('pointercancel', end);
     // 데스크톱 휠로 확대·축소
-    stage.addEventListener('wheel', (e) => { e.preventDefault(); setZoom(zi + (e.deltaY < 0 ? 1 : -1)); }, { passive: false });
+    // 트랙패드는 한 번 쓸어도 휠 이벤트가 수십 개 온다 — 모아서 0.35초에 한 단계만
+    let wheelAcc = 0, wheelAt = 0;
+    stage.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      wheelAcc += e.deltaY;
+      const now = performance.now();
+      if (Math.abs(wheelAcc) < 40 || now - wheelAt < 350) return;
+      setZoom(zi + (wheelAcc < 0 ? 1 : -1));
+      wheelAcc = 0; wheelAt = now;
+    }, { passive: false });
   }
 
   function onLogoClick(e) {
@@ -433,6 +555,7 @@ const SchoolGlobe = (function () {
   /** 보여줄 학교를 바꾼다(필터 결과). 처음이면 학교들이 모인 쪽으로 돌려 둔다 */
   function update(list, { recenter } = {}) {
     schools = list || [];
+    labelCache = null;
     if (recenter) {
       const pts = schools.filter(s => typeof s.lat === 'number');
       if (pts.length) {

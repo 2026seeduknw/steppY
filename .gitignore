@@ -29,3 +29,6 @@ _mock/
 
 # Supabase CLI 임시 파일
 supabase/.temp/
+
+# 앱스토어 스크린샷 — tools/make-store-shots.sh 로 다시 만든다(수십 MB, 사진 속 얼굴도 있어 올리지 않는다)
+appstore-screenshots/
