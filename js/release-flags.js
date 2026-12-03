@@ -18,7 +18,8 @@
  *                 등록돼 심사까지 통과했을 때. 꺼져 있으면 결제창에서 프리미엄
  *                 구독·크레딧 충전 영역만 걷어낸다 — 무료 크레딧을 쓰는 흐름
  *                 (질문·매칭·사진 한 장 더)은 그대로 남는다.
- *   ads          — AdMob 계정에 앱·광고 단위가 등록되고 js/ads.js와 Info.plist의
+ *   ads          — 2026-11-26 광고를 넣지 않기로 함(이용약관 제14조·개인정보처리방침에서도 광고를 뺐다). 다시 켜려면
+ *                 광고 동의를 먼저 받고 약관·방침을 개정해야 한다. 예전 메모: AdMob 계정에 앱·광고 단위가 등록되고 js/ads.js와 Info.plist의
  *                 테스트용 ID를 실제 ID로 바꿨을 때. 테스트 ID인 채로 심사에 내면
  *                 "Test Ad" 배너가 그대로 보인다 — 그 전에는 꺼서 낸다.
  *
@@ -28,7 +29,7 @@ const RELEASE = {
   mentorStep: true,
   partnerPromo: false,
   payments: true,
-  ads: true
+  ads: false
 };
 
 /**

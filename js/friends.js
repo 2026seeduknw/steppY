@@ -391,7 +391,8 @@ const Friends = (function () {
   async function loadPage() {
     if (tl.loading) return;
     tl.loading = true;
-    let q = supabaseClient.from('user_journal').select(ENTRY_COLS)
+    // 친구 기록은 journal_feed() 로만 읽는다 — 친구 기록의 위치(도시·국가)는 null 로 온다(supabase/journal_feed_hide_location.sql)
+    let q = supabaseClient.rpc('journal_feed').select(ENTRY_COLS)
       .order('created_at', { ascending: false }).limit(PAGE + 1);
     if (tl.cursor) q = q.lt('created_at', tl.cursor);
     const res = await q;
@@ -649,7 +650,7 @@ const Friends = (function () {
     if (!AppState.isAuthed || !me()) return { posts: [] };
     const [listRes, res] = await Promise.all([
       api.list(),
-      supabaseClient.from('user_journal')
+      supabaseClient.rpc('journal_feed')
         .select('id, user_id, entry_date, title, body, photos, location, song, now_playing, weather, created_at')
         .neq('user_id', me()).order('created_at', { ascending: false }).limit(limit)
     ]);
@@ -679,7 +680,7 @@ const Friends = (function () {
     const start = new Date(); start.setHours(0, 0, 0, 0);
     const [listRes, res] = await Promise.all([
       api.list(),
-      supabaseClient.from('user_journal')
+      supabaseClient.rpc('journal_feed')
         .select('id, user_id, entry_date, title, body, photos, location, song, now_playing, weather, created_at')
         // 기록 날짜(entry_date)가 오늘인 글 — created_at 은 사진을 찍은 시각이라(옛 사진이면 몇 년 전) 오늘 올린 글도 빠졌다
         .neq('user_id', me()).eq('entry_date', `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`)

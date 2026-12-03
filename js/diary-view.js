@@ -1727,13 +1727,14 @@
       box.innerHTML = `
         <div class="loc-consent__panel">
           <p class="loc-consent__title">위치정보 이용 동의 <span>(선택)</span></p>
-          <p class="loc-consent__lead">기록에 도시와 날씨를 붙이려고 사진에 담긴 촬영 위치를 확인해요. 지금 계신 곳은 확인하지 않아요.</p>
+          <p class="loc-consent__lead">기록에 도시와 날씨를 붙이려고 사진에 담긴 촬영 위치를 써요. 지금 계신 곳은 확인하지 않아요.</p>
           <ul class="loc-consent__list">
             <li>위치(위도·경도)는 휴대폰 안에서 가까운 도시를 찾는 데만 쓰고, 밖으로 보내거나 저장하지 않아요</li>
-            <li>날씨는 찾은 도시의 중심 좌표와 사진 찍은 날짜로 Open-Meteo에서 조회해요</li>
+            <li>날씨는 찾은 도시의 중심 좌표와 사진 찍은 날짜만 우리 서버를 거쳐 Open-Meteo에서 조회해요(내 IP·계정은 보내지 않아요)</li>
+            <li>도시·나라는 나만 보고, 친구에게는 보이지 않아요</li>
             <li>기록에는 도시·국가만 저장돼요</li>
             <li>동의하지 않아도 기록은 저장되고, 위치 없이 남아요</li>
-            <li>계정 메뉴에서 언제든 동의를 철회할 수 있어요</li>
+            <li>계정 메뉴에서 언제든 동의를 철회할 수 있어요(철회하면 기록에 붙은 도시·나라도 지워요)</li>
           </ul>
           <a class="loc-consent__link" href="terms.html#ch9" target="_blank" rel="noopener">이용약관 9장(위치기반서비스) 보기</a>
           <div class="loc-consent__actions">

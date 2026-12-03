@@ -170,40 +170,20 @@ const SongEngine = (function () {
     };
   }
 
-  async function fetchWeather(lat, lng) {
-    try {
-      const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current_weather=true`);
-      if (!res.ok) return null;
-      const data = await res.json();
-      const cw = data.current_weather;
-      if (!cw) return null;
-      return { code: cw.weathercode, temp: cw.temperature };
-    } catch (e) {
-      return null;
-    }
-  }
-
   /**
-   * 그 자리·그 시각의 날씨(사진을 찍은 때). when은 찍은 곳의 벽시계 시각(EXIF 그대로)이라
-   * timezone=auto로 받은 그 지역 시각표에서 같은 '날짜T시'를 찾는다.
-   * 최근 석 달은 예보 API(지난 날 포함), 그보다 오래면 기록 API(archive)를 쓴다.
+   * 그 도시·그 날의 날씨(사진을 찍은 때). when은 찍은 곳의 벽시계 시각(EXIF 그대로)이다.
+   * Open-Meteo를 휴대폰에서 바로 부르지 않고 우리 서버(supabase/functions/weather)를 거친다 —
+   * 그래야 사용자 IP가 해외 업체로 넘어가지 않는다(개인정보처리방침 7항). 날짜를 모르면 조회하지 않는다.
    */
   async function fetchWeatherAt(lat, lng, when) {
-    if (!(when instanceof Date) || isNaN(when)) return fetchWeather(lat, lng);
+    if (!(when instanceof Date) || isNaN(when)) return null;
+    if (typeof supabaseClient === 'undefined' || !supabaseClient) return null;
     const p2 = (n) => String(n).padStart(2, '0');
-    const day = `${when.getFullYear()}-${p2(when.getMonth() + 1)}-${p2(when.getDate())}`;
-    const key = `${day}T${p2(when.getHours())}:00`;
-    const old = Date.now() - when.getTime() > 80 * 864e5;
-    const base = old ? 'https://archive-api.open-meteo.com/v1/archive' : 'https://api.open-meteo.com/v1/forecast';
+    const date = `${when.getFullYear()}-${p2(when.getMonth() + 1)}-${p2(when.getDate())}`;
     try {
-      const res = await fetch(`${base}?latitude=${lat}&longitude=${lng}&hourly=temperature_2m,weather_code&timezone=auto&start_date=${day}&end_date=${day}`);
-      if (!res.ok) return null;
-      const h = (await res.json()).hourly;
-      if (!h || !h.time) return null;
-      const i = Math.max(0, h.time.indexOf(key));
-      const code = h.weather_code && h.weather_code[i], temp = h.temperature_2m && h.temperature_2m[i];
-      if (typeof code !== 'number') return null;
-      return { code, temp: typeof temp === 'number' ? temp : null, at: h.time[i] };
+      const { data, error } = await supabaseClient.functions.invoke('weather', { body: { lat, lng, date, hour: when.getHours() } });
+      if (error || !data || typeof data.code !== 'number') return null;
+      return { code: data.code, temp: typeof data.temp === 'number' ? data.temp : null, at: data.at };
     } catch (e) {
       return null;
     }
@@ -515,7 +495,7 @@ const SongEngine = (function () {
   }
 
   return {
-    computeMood, fetchWeather, fetchWeatherAt, fetchSongRecommendation, searchTracks, buildSongLinks,
+    computeMood, fetchWeatherAt, fetchSongRecommendation, searchTracks, buildSongLinks,
     fetchAlbumArt, fetchPreviewUrl, weatherLabel, timeLabel
   };
 })();
