@@ -15,20 +15,21 @@ const Invite = (function () {
   const KEY = 'steppy_pending_invite';
   const ASKED = 'steppy_invite_asked';
   const FAILED = 'steppy_invite_failed';   // 이번 실행에서 서버 처리에 실패했다 — 화면을 열 때마다 같은 오류를 반복해 띄우지 않는다
+  const ROUTED = 'steppy_invite_routed';   // 이번 실행에서 이미 기록하기로 한 번 보냈다 — 실패·동의 거절 뒤 다른 탭으로 못 나가는 일을 막는다
   const toast = (m) => { if (typeof showToast === 'function') showToast(m); };
   const onJournal = () => /journal\.html$/.test(location.pathname);
   const onAuth = () => /auth\.html$/.test(location.pathname);
 
   const stashed = () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } };
   const stash = (code) => { try { localStorage.setItem(KEY, code); } catch (e) { /* 저장 못 해도 이번 한 번은 처리한다 */ } };
-  const clear = () => { try { localStorage.removeItem(KEY); sessionStorage.removeItem(ASKED); sessionStorage.removeItem(FAILED); } catch (e) { /* 무시 */ } };
+  const clear = () => { try { localStorage.removeItem(KEY); sessionStorage.removeItem(ASKED); sessionStorage.removeItem(FAILED); sessionStorage.removeItem(ROUTED); } catch (e) { /* 무시 */ } };
 
   /** 링크가 들어왔다 — 코드를 받아 두고 상황에 맞게 이어 간다 */
   function onUrl(url) {
     const code = typeof AppLinks !== 'undefined' ? AppLinks.parseInvite(url) : null;
     if (!code) return;
     stash(code);
-    try { sessionStorage.removeItem(ASKED); sessionStorage.removeItem(FAILED); } catch (e) { /* 무시 */ }   // 새 링크는 처음부터 다시 시도한다
+    try { sessionStorage.removeItem(ASKED); sessionStorage.removeItem(FAILED); sessionStorage.removeItem(ROUTED); } catch (e) { /* 무시 */ }   // 새 링크는 처음부터 다시 시도한다
     route();
   }
 
@@ -45,7 +46,14 @@ const Invite = (function () {
       if (!asked && window.confirm('친구 초대가 도착했어요. 로그인하면 바로 친구가 돼요. 로그인 화면으로 갈까요?')) location.href = 'auth.html';
       return;
     }
-    if (!onJournal()) { location.href = 'journal.html'; return; }
+    if (!onJournal()) {
+      // 기록하기로는 이번 실행에서 한 번만 보낸다. 처리에 실패했거나 이용 안내를 닫았는데도 탭을 누를 때마다
+      // 기록하기로 되돌리면 다른 화면으로 나갈 수 없다. 코드는 남겨 두고 다음 실행이나 기록하기에서 다시 시도한다
+      let routed = false;
+      try { routed = sessionStorage.getItem(ROUTED) === '1'; sessionStorage.setItem(ROUTED, '1'); } catch (e) { /* 무시 */ }
+      if (!routed) location.href = 'journal.html';
+      return;
+    }
     try { if (sessionStorage.getItem(FAILED) === '1') return; } catch (e) { /* 무시 */ }
     await accept(code);
   }
