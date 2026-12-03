@@ -144,6 +144,37 @@ function homeSlot() {
   };
 }
 
+/**
+ * 약관·방침 변경 공지 — 이용약관 제3조: 바뀌는 날 7일 전부터 서비스 안에 알린다.
+ * 앱바 바로 아래에 한 줄로 띄우고, 닫으면 이 버전 공지는 다시 띄우지 않는다(기기 저장소).
+ * SHOW_UNTIL 이 지나면 저절로 사라진다. 다음 개정 때는 VERSION·문구·날짜만 바꾸면 된다.
+ */
+const LEGAL_NOTICE = {
+  VERSION: '1.2',
+  SHOW_UNTIL: '2026-12-31',
+  TEXT: '이용약관·개인정보처리방침이 12월 10일부터 바뀌어요 — 광고 없음, 기록의 도시는 나만 보기, 날씨는 서버를 거쳐 조회',
+  KEY: 'steppy:legal-notice-seen'
+};
+function showLegalNotice(mount) {
+  if (!mount || document.getElementById('legalNotice')) return;
+  const today = new Date().toISOString().slice(0, 10);
+  if (today > LEGAL_NOTICE.SHOW_UNTIL) return;
+  try { if (localStorage.getItem(LEGAL_NOTICE.KEY) === LEGAL_NOTICE.VERSION) return; } catch (e) { /* 사생활 모드 — 그냥 보여준다 */ }
+  const bar = document.createElement('div');
+  bar.id = 'legalNotice';
+  bar.setAttribute('role', 'status');
+  bar.style.cssText = 'display:flex;align-items:center;gap:8px;margin:8px 0 4px;padding:8px 10px 8px 12px;border-radius:var(--radius-md,10px);background:rgba(30,42,58,0.06);color:var(--ink-700,#3D4A5C);font-size:12px;line-height:1.45;';
+  bar.innerHTML = `<span style="flex:1">${LEGAL_NOTICE.TEXT} · <a href="terms.html" style="color:inherit;text-decoration:underline">약관</a> · <a href="privacy.html" style="color:inherit;text-decoration:underline">방침</a></span>
+    <button type="button" aria-label="공지 닫기" style="border:0;background:none;color:inherit;font-size:16px;line-height:1;padding:2px 4px;cursor:pointer">×</button>`;
+  bar.querySelector('button').addEventListener('click', () => {
+    try { localStorage.setItem(LEGAL_NOTICE.KEY, LEGAL_NOTICE.VERSION); } catch (e) { /* 사생활 모드 */ }
+    bar.remove();
+  });
+  // 앱바는 페이지 위에 떠 있어서(sticky) 바로 뒤에 두면 가려진다 — 본문(.page-shell) 맨 위에 넣는다
+  const shell = document.querySelector('.page-shell');
+  if (shell) shell.insertAdjacentElement('afterbegin', bar); else mount.insertAdjacentElement('afterend', bar);
+}
+
 function renderAppBar(activeKey) {
   const mount = document.getElementById('app-nav');
   if (!mount) return;
@@ -172,6 +203,7 @@ function renderAppBar(activeKey) {
     <!-- 오른쪽 칸 — 예전 크레딧·요금제 자리. 크레딧을 없애서 비워 두되, 제목이 가운데에 오도록 칸은 남긴다 -->
     <div class="appbar__slot"></div>
   `;
+  showLegalNotice(mount);
 
   const account = document.getElementById('appbarAccount');
   if (account) account.addEventListener('click', openAccountSheet);
