@@ -570,6 +570,14 @@ body[data-page="journal"][data-theme="v2"] .arc-friends-empty { border-color: #D
 
 /* 손글씨 */
 .rec-it__text.is-hand { font-family: 'Gaegu', 'Nanum Pen Script', cursive; font-weight: 700; color: #2E2B26; line-height: 1.3; }
+/* 글 고치기에서 고르는 글꼴(js/record-v2.js FONTS) — 글자·메모지와 글꼴 칩·입력칸에 같이 쓴다 */
+.is-font-pen { font-family: 'Nanum Pen Script', 'Gaegu', cursive !important; font-weight: 400 !important; line-height: 1.2; }
+.is-font-serif { font-family: 'Gowun Batang', 'Nanum Myeongjo', serif !important; }
+.is-font-round { font-family: 'Jua', var(--font-title), sans-serif !important; font-weight: 400 !important; }
+.rec-ask__input.is-hand, .rec-ask__font.is-hand { font-family: 'Gaegu', cursive; font-weight: 700; }
+.rec-ask__fonts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.rec-ask__font { flex: none; height: 32px; padding: 0 12px; border: 1.5px solid #E2DED6; border-radius: 16px; background: #fff; font-size: 14px; color: var(--v2-ink); cursor: pointer; }
+.rec-ask__font[aria-checked="true"] { border-color: var(--v2-dark); background: var(--v2-dark); color: #fff; }
 .rec-opt__hand { font-family: 'Gaegu', cursive; font-size: 19px; font-weight: 700; }
 
 /* 스티커 패널 */
@@ -806,3 +814,40 @@ body[data-page="journal"] {
 .rec-storage .v2-head__title { font-size: 32px; }
 /* 저장소 정렬 칩은 제목과 같은 왼쪽 선에서 시작, + 폴더만 오른쪽 끝 */
 .rec-storage .rec-chips { padding: 0; }
+
+/* ---- 다이어리 노트: 꾸미기의 장 넘김 줄 ---- */
+.rec-esheets { display: flex; align-items: center; gap: 6px; padding: 0 20px 6px; }
+.rec-esheets button { height: 30px; min-width: 30px; padding: 0 10px; border: 1.5px solid #E5E1D8; border-radius: 15px; background: #fff; font: inherit; font-size: 13px; font-weight: 700; color: var(--v2-ink); cursor: pointer; }
+.rec-esheets button:disabled { opacity: .35; cursor: default; }
+.rec-esheets__n { min-width: 44px; text-align: center; font-size: 12.5px; font-weight: 700; color: var(--v2-ink-soft); font-variant-numeric: tabular-nums; }
+.rec-esheets__act { margin-left: auto; }
+.rec-esheets__act + .rec-esheets__act { margin-left: 0; }
+
+/* ---- 다이어리 노트: 책처럼 넘기기 ---- */
+.rec-book { margin-top: 12px; }
+.rec-book__stage { position: relative; margin-top: 0; touch-action: pan-y; overflow-x: clip; clip-path: inset(-32px -2px); }
+.rec-book__sheet { position: relative; }
+.rec-book__out { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.rec-book__nav { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 12px; }
+.rec-book__nav button { width: 36px; height: 36px; border: 1.5px solid #E5E1D8; border-radius: 50%; background: #fff; font: inherit; font-size: 18px; font-weight: 700; color: var(--v2-ink); cursor: pointer; }
+.rec-book__nav button:disabled { opacity: .3; cursor: default; }
+.rec-book__nav span { font-size: 13px; font-weight: 700; color: var(--v2-ink-soft); font-variant-numeric: tabular-nums; }
+
+/* ---- 다이어리 만들기: 사진 골라서 ---- */
+.rec-dnew__field[hidden] { display: none; }
+.rec-dnew__count { margin-left: 6px; font-style: normal; color: var(--v2-ink-soft); font-weight: 700; }
+.rec-dpick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; max-height: 46svh; overflow-y: auto; }
+.rec-dpick__it { position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: #F1EEE7; cursor: pointer; }
+.rec-dpick__it img, .rec-dpick__ph { display: block; width: 100%; height: 100%; object-fit: cover; }
+.rec-dpick__it i { position: absolute; left: 5px; bottom: 4px; font-style: normal; font-size: 10px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
+.rec-dpick__it b { position: absolute; top: 5px; right: 5px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; color: transparent; background: rgba(0, 0, 0, .3); border: 1.5px solid rgba(255, 255, 255, .85); }
+.rec-dpick__it.is-on b { background: var(--v2-dark); color: #fff; border-color: #fff; }
+.rec-dpick__it.is-on img { opacity: .82; }
+.rec-dnew__album { align-self: flex-start; height: 36px; padding: 0 14px; border: 1.5px dashed #CFC9BC; border-radius: 18px; background: #fff; font: inherit; font-size: 13px; font-weight: 700; color: var(--v2-ink); cursor: pointer; }
+.rec-dpick__it.is-album i { background: rgba(0, 0, 0, .45); padding: 1px 5px; border-radius: 6px; text-shadow: none; }
+/* 민무늬 하트·화살표 색 고르기 — 모양 칸을 누르면 스티커 목록 아래에 나온다(js/record-v2.js data-pick-group) */
+.rec-opts--art .rec-opt.is-on { border-color: var(--v2-ink); box-shadow: inset 0 0 0 1px var(--v2-ink); }
+.rec-swatches { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.rec-swatches__label { margin-right: 4px; font-size: 13px; color: var(--ink-600); }
+.rec-swatch { flex: none; width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 1.5px solid #DAD5CB; background: var(--sw); cursor: pointer; }
+.rec-swatch.is-on { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--v2-ink); }

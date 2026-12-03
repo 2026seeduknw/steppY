@@ -27,8 +27,32 @@
     PNG_R('doodle-burst', '펑 낙서', 1.05),
     PNG_R('doodle-arrow', '화살표 낙서', 0.91),
     PNG_R('bang-halftone', '느낌표', 1.3),
-    PNG_R('footprints', '발자국', 4.8)
+    PNG_R('footprints', '발자국', 2.48)
   ];
+
+  // 민무늬 하트·화살표 — 모양은 한 칸만 두고 색은 고르게 한다(목록이 길어지지 않게).
+  // 그림은 tools/make-plain-stickers.py 로 만든다. 저장은 색마다 따로('b:heart-plain-pink') — 이미 붙인 건 그대로다.
+  const PLAIN_COLORS = [
+    { key: 'white', label: '흰색', sw: '#F7F4EE' },
+    { key: 'pink', label: '분홍', sw: '#E9A0A6' },
+    { key: 'black', label: '검정', sw: '#2E2C2F' },
+    { key: 'brown', label: '갈색', sw: '#8B5E3C' }
+  ];
+  const GROUPS = [
+    { shape: 'heart-plain', label: '하트', r: 1 },
+    { shape: 'arrow-plain', label: '화살표', r: 320 / 560 }
+  ].map(g => ({ ...g, colors: PLAIN_COLORS.map(c => ({ ...c, art: `b:${g.shape}-${c.key}` })) }));
+  const PLAIN = GROUPS.flatMap(g => g.colors.map(c => PNG_R(`${g.shape}-${c.key}`, `${c.label} ${g.label}`, g.r)));
+  const colorKey = (shape) => `steppy.stickerColor.${shape}`;
+  /** 이 모양에서 마지막으로 고른 색(없으면 첫 색) */
+  function groupColor(shape) {
+    const g = GROUPS.find(x => x.shape === shape);
+    if (!g) return null;
+    let k = null;
+    try { k = localStorage.getItem(colorKey(shape)); } catch (e) {}
+    return g.colors.find(c => c.key === k) || g.colors[0];
+  }
+  function setGroupColor(shape, key) { try { localStorage.setItem(colorKey(shape), key); } catch (e) {} }
 
   // 예전 기본 스티커(SVG) — 탭에서는 뺐지만, 이미 붙인 다이어리가 깨지지 않게 그림은 남겨 둔다
   const LEGACY = [
@@ -90,7 +114,7 @@
       `<circle cx="32" cy="26" r="6" fill="#fff" opacity=".7"/>`) }
   ];
 
-  const ALL = LIST.concat(LEGACY);
+  const ALL = LIST.concat(PLAIN, LEGACY);
   const cache = {};
   function builtinUrl(key) {
     if (cache[key]) return cache[key];
@@ -128,5 +152,5 @@
     const s = mine().find(x => x.id === art.slice(2)); return s ? s.r : 1;
   }
 
-  global.DiaryStickers = { LIST, url, ratioOf, builtinUrl, mine, addMine, removeMine };
+  global.DiaryStickers = { LIST, GROUPS, groupColor, setGroupColor, url, ratioOf, builtinUrl, mine, addMine, removeMine };
 })(window);

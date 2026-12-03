@@ -2387,15 +2387,21 @@
       anim = requestAnimationFrame(step);
     };
     track._go = (slide) => go(slides.indexOf(slide));
-    let sx = 0, sy = 0, down = false, downStack = null;
+    let sx = 0, sy = 0, lx = 0, ly = 0, down = false, downStack = null;
     track.addEventListener('pointerdown', (ev) => {
-      down = true; swiped = false; sx = ev.clientX; sy = ev.clientY;
+      down = true; swiped = false; sx = lx = ev.clientX; sy = ly = ev.clientY;
       downStack = ev.target.closest('.rec-hero__slide.is-active .rec-hero__stack.is-stack');
     });
+    // 마지막 손가락 위치를 따로 적어 둔다 — pointerup 좌표가 비어 오는 기기가 있다
+    track.addEventListener('pointermove', (ev) => { if (down) { lx = ev.clientX; ly = ev.clientY; } });
     const finish = (ev) => {
       if (!down) return;
       down = false;
-      const dx = ev.clientX - sx, dy = ev.clientY - sy;
+      // 아이폰은 위아래 스크롤이 시작되면 pointercancel 을 좌표 0 으로 보낸다 — 그걸 '왼쪽으로 쓸기'로 읽어
+      // 페이지를 내리기만 해도 사진이 넘어갔다. 취소는 넘기기로 치지 않는다.
+      if (ev.type === 'pointercancel') return;
+      const ex = ev.clientX || lx, ey = ev.clientY || ly;
+      const dx = ex - sx, dy = ey - sy;
       if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy)) { swiped = true; go(cur + (dx < 0 ? 1 : -1)); }
       // 여러 장 겹친 날은 위로 쓸어 올리면 맨 위 사진이 뒤로 가고 다음 장이 올라온다
       else if (downStack && dy < -36 && -dy > Math.abs(dx)) { swiped = true; flipHeroStack(downStack); }
