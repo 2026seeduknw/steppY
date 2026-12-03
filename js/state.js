@@ -475,13 +475,22 @@ const AppState = {
     this._setConsent('location', state);
     if (state === 'yes') { this.logLocationUse('consent'); return; }
     // 철회하면 그동안의 이용사실 확인자료를 지체 없이 지운다(위치정보법 제24조 제4항)
+    // 철회하면 사진 촬영 위치로 기록에 붙인 도시·국가도 지운다(이용약관 제32조, 개인정보처리방침 7항) —
+    // 기기에 남은 기록과 서버의 기록 모두. 날씨·날짜는 위치가 아니라 그대로 둔다.
+    if (was === 'yes') {
+      let changed = false;
+      (this.load().journal || []).forEach(e => { if (e.location) { e.location = null; changed = true; } });
+      if (changed) { this.save(); document.dispatchEvent(new CustomEvent('MOCK:updated')); }
+    }
     if (was === 'yes' && this.isAuthed && typeof supabaseClient !== 'undefined' && supabaseClient) {
       supabaseClient.from('location_logs').delete().eq('user_id', Auth.userId)
         .then(({ error }) => { if (error) console.warn('[location_logs]', error.message); });
+      supabaseClient.from('user_journal').update({ location: null }).eq('user_id', Auth.userId).not('location', 'is', null)
+        .then(({ error }) => { if (error) console.warn('[journal location]', error.message); });
     }
   },
-  /** 광고를 띄워도 되는지 — 로그인한 회원이면 'yes'(동의 대신 처리방침 공개), 둘러보기는 'no' */
-  adConsent() { return this.isAuthed ? 'yes' : 'no'; },
+  /** 광고 동의 — 2026-11-26 광고를 넣지 않기로 해 항상 'no'(RELEASE.ads 도 꺼져 있다). 광고를 다시 넣으려면 동의를 먼저 받는다 */
+  adConsent() { return 'no'; },
   /** 위치정보 수집·이용·제공사실 확인자료 — 무엇을 위해, 어디로 보냈는지. 좌표는 남기지 않는다 */
   logLocationUse(purpose, providedTo) {
     if (!this.isAuthed || typeof supabaseClient === 'undefined' || !supabaseClient) return;

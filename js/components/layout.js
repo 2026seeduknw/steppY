@@ -284,7 +284,7 @@ function openAccountSheet() {
   if (departureBtn) departureBtn.addEventListener('click', () => { close(); openDepartureGate({ dismissible: true }); });
   const CONSENT = {
     location: { get: () => AppState.locationConsent(), set: (v) => AppState.setLocationConsent(v),
-      off: '위치정보 이용 동의를 철회했어요. 앞으로 기록에는 학교 도시가 붙어요.', on: '위치정보 이용에 동의했어요' }
+      off: '위치정보 이용 동의를 철회했어요. 기록에 붙은 도시·나라도 지웠어요.', on: '위치정보 이용에 동의했어요' }
   };
   const drawConsent = (kind) => {
     const on = CONSENT[kind].get() === 'yes';
