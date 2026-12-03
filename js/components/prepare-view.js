@@ -68,6 +68,7 @@ function applyPrepSwitch() {
   const tab = prepRead('prep_tab', 'docs') === 'life' ? 'life' : 'docs';
   document.getElementById('checklistSection').style.display = tab === 'docs' ? '' : 'none';
   document.getElementById('livingSection').style.display = tab === 'life' ? '' : 'none';
+  syncAppDocsCard();
   document.querySelectorAll('#prepSwitch [data-prep-tab]').forEach(b => {
     const on = b.dataset.prepTab === tab;
     b.classList.toggle('is-active', on);
@@ -83,7 +84,10 @@ function renderPrepareTimeline() {
   // 출국 전에는 국제처 할 일이 체크리스트에 녹아 있고, 알아둘 일은 위 두 줄(#prepareSchedule)로 본다.
   // 이 카드는 파견 중·귀국 후에만 쓴다.
   const sched = document.getElementById('prepareSchedule');
-  if (sched && typeof renderUpcomingSchedule === 'function') renderUpcomingSchedule(sched);
+  // 체크리스트가 보이면 그 안의 '다가오는 마감'이 같은 일정을 보여 주므로 두 줄 카드는 숨긴다
+  const checklistShown = AppState.getConfirmedSchool() && info.phase !== 'after' && info.phase !== 'abroad';
+  if (sched && checklistShown) sched.hidden = true;
+  else if (sched && typeof renderUpcomingSchedule === 'function') renderUpcomingSchedule(sched);
   if (!AppState.getConfirmedSchool() || (info.phase !== 'after' && info.phase !== 'abroad')) { mount.style.display = 'none'; return; }
   mount.style.display = '';
   renderOiaTimeline(mount, { phases: info.phase === 'after' ? ['return'] : ['abroad', 'return'], title: '국제처 일정' });
@@ -110,6 +114,7 @@ function renderPrepareHero() {
   // 이미 끝낸 일이 할 일처럼 보인다. 생활 준비는 현지에서도 쓰니 그대로 둔다.
   const departed = typeof hasDeparted === 'function' && hasDeparted();
   document.getElementById('checklistSection').style.display = departed ? 'none' : '';
+  syncAppDocsCard();
   document.getElementById('livingSection').style.display = '';
   // 출국 전에는 '서류 | 생활' 중 하나만 보여 준다(출국 뒤엔 생활만 남아 전환이 필요 없다)
   renderPrepSwitch(!departed);
@@ -427,6 +432,8 @@ const PREP_GROUPS = [
   { key: 'visa', title: '비자·보험', ids: ['visa', 'insurance'] },
   { key: 'go', title: '출국 준비', ids: [] }
 ];
+/** 한 줄 탭에 들어가도록 줄인 이름 */
+const PREP_GROUP_SHORT = { apply: '지원', host: '파견교', visa: '비자·보험', go: '출국' };
 function prepGroupOf(id) {
   const g = PREP_GROUPS.find(g => g.ids.includes(id));
   return g ? g.key : 'go';
@@ -482,9 +489,17 @@ function renderPrepareChecklist() {
   const section = document.getElementById('checklistSection');
   if (!section) return;
   const items = prepMergedChecklist();
+  // 출국 전 체크리스트가 보일 때는 To-Do 알약과 위 '다가오는 국제처 일정' 두 줄을 감추고,
+  // 둘을 합친 '다가오는 마감'(prepDeadlinesHtml)을 확정 학교 카드 바로 아래에 둔다 — 같은 마감을 세 군데서 보여 주던 걸 한 곳으로.
+  // #todoCard 는 지우지 않고 숨기기만 한다(다른 곳의 renderTodoCard 호출이 이 자리를 찾는다).
+  const todoEl = document.getElementById('todoCard');
+  if (todoEl) todoEl.hidden = true;
+  const sched = document.getElementById('prepareSchedule');
+  if (sched) sched.hidden = true;
   if (!items.length) {
     section.innerHTML = prepCardHead('비자 및 서류 체크리스트', 'checklist', '', { noToggle: true }) +
       `<div class="prep-card__body"><p class="info-panel__text">서비스 준비 중이에요.</p></div>`;
+    renderPrepDeadlines();
     return;
   }
 
@@ -493,23 +508,26 @@ function renderPrepareChecklist() {
   const oiaDone = typeof oiaReadDone === 'function' ? oiaReadDone() : new Set();
   items.forEach(it => { if (it.oia && oiaDone.has(it.oia.id)) done.add(it.id); });
   // 카테고리별로 접은 상태는 기억해 둔다
-  const groupsClosed = prepRead('checklist_groups_closed', []);
+  const groupList = PREP_GROUPS.map(g => ({ g, list: items.filter(it => prepGroupOf(it.id) === g.key) })).filter(x => x.list.length);
+  // 그룹은 2×2 칩으로 보이고, 한 번에 하나만 펼친다. 기억한 칸이 없으면 아직 안 끝낸 첫 그룹을 연다.
+  // 탭이라 늘 하나는 열려 있다(예전에 '모두 접기'로 기억한 null 이면 기본값으로)
+  let openGroup = prepRead('checklist_group_open', null);
+  if (!groupList.some(x => x.g.key === openGroup)) {
+    const firstTodo = groupList.find(({ list }) => list.some(it => !done.has(it.id)));
+    openGroup = firstTodo ? firstTodo.g.key : null;
+  }
   section.innerHTML = prepCardHead('비자 및 서류 체크리스트', 'checklist',
     `<span class="prep-card__pct"><b id="checklistPct">0%</b> 완료</span>`, { noToggle: true }) + `
     <div class="prep-card__body">
-      ${typeof OIA !== 'undefined' && OIA.termOf(AppState.profile).data ? `<p class="prep-card__source">${OIA.termOf(AppState.profile).data.source} 일정 기반이에요.</p><p class="prep-card__warn">일정은 바뀔 수 있으니<br><b>국제처 공지로 꼭 다시 확인하세요.</b></p>` : ''}
-      <div class="prep-progress" role="progressbar" aria-label="체크리스트 진행률" aria-valuemin="0" aria-valuemax="100">
-        <div class="prep-progress__fill" id="checklistBar"></div>
-      </div>
       <div class="prep-groups" id="checklistList">
-        ${PREP_GROUPS.map(g => ({ g, list: items.filter(it => prepGroupOf(it.id) === g.key) })).filter(x => x.list.length).map(({ g, list }) => `
-        <div class="prep-group${groupsClosed.includes(g.key) ? ' is-collapsed' : ''}" data-group="${g.key}">
-          <h3 class="prep-group__head">
-            <button type="button" class="prep-group__title" data-group-toggle aria-expanded="${!groupsClosed.includes(g.key)}">
-              ${g.title}<span class="prep-group__count" data-group-count></span>
-              <span class="prep-group__caret" aria-hidden="true">${CHEVRON_SVG}</span>
-            </button>
-          </h3>
+        <div class="prep-chips" role="tablist" aria-label="체크리스트 분류">
+          ${groupList.map(({ g }) => `
+          <button type="button" class="prep-chip${openGroup === g.key ? ' is-active' : ''}" role="tab" data-group-pick="${g.key}" aria-selected="${openGroup === g.key}">
+            <span class="prep-chip__title" aria-label="${g.title}">${PREP_GROUP_SHORT[g.key] || g.title}</span><span class="prep-chip__count tnum" data-chip-count="${g.key}"></span>
+          </button>`).join('')}
+        </div>
+        ${groupList.map(({ g, list }) => `
+        <div class="prep-group${openGroup === g.key ? '' : ' is-collapsed'}" data-group="${g.key}">
           <ol class="stepper">
         ${list.map(item => `
           <li class="step-item" data-id="${item.id}">
@@ -541,9 +559,11 @@ function renderPrepareChecklist() {
           </ol>
         </div>`).join('')}
       </div>
-      ${applicationDocsHtml()}
+      ${typeof OIA !== 'undefined' && OIA.termOf(AppState.profile).data ? `<p class="prep-card__note">ⓘ ${OIA.termOf(AppState.profile).data.source} 기준 · 일정은 바뀔 수 있으니 국제처 공지로 확인하세요.</p>` : ''}
     </div>`;
 
+  renderPrepDeadlines();
+  renderAppDocsCard();
   const list = section.querySelector('#checklistList');
   const refresh = () => {
     let currentMarked = false;
@@ -559,24 +579,28 @@ function renderPrepareChecklist() {
     list.querySelectorAll('.prep-group').forEach(g => {
       const els = [...g.querySelectorAll('.step-item')];
       const n = els.filter(el => done.has(el.dataset.id)).length;
-      g.querySelector('[data-group-count]').textContent = `${n}/${els.length}`;
+      const chip = list.querySelector(`[data-chip-count="${g.dataset.group}"]`);
+      if (chip) chip.textContent = `${n}/${els.length}`;
+      if (chip) chip.closest('.prep-chip').classList.toggle('is-complete', n === els.length);
       g.classList.toggle('is-complete', n === els.length);
     });
     const pct = Math.round((done.size / items.length) * 100);
-    section.querySelector('#checklistBar').style.width = `${pct}%`;
     section.querySelector('#checklistPct').textContent = `${pct}%`;
-    section.querySelector('.prep-progress').setAttribute('aria-valuenow', String(pct));
   };
 
   list.addEventListener('click', (e) => {
-    const gt = e.target.closest('[data-group-toggle]');
-    if (gt) {
-      const g = gt.closest('.prep-group');
-      const closed = g.classList.toggle('is-collapsed');
-      gt.setAttribute('aria-expanded', String(!closed));
-      const set = new Set(prepRead('checklist_groups_closed', []));
-      if (closed) set.add(g.dataset.group); else set.delete(g.dataset.group);
-      prepWrite('checklist_groups_closed', [...set]);
+    const pick = e.target.closest('[data-group-pick]');
+    if (pick) {
+      const key = pick.dataset.groupPick;
+      const next = key;
+      openGroup = next;
+      prepWrite('checklist_group_open', next);
+      list.querySelectorAll('.prep-chip').forEach(c => {
+        const on = c.dataset.groupPick === next;
+        c.classList.toggle('is-active', on);
+        c.setAttribute('aria-selected', String(on));
+      });
+      list.querySelectorAll('.prep-group').forEach(g => g.classList.toggle('is-collapsed', g.dataset.group !== next));
       return;
     }
     const item = e.target.closest('.step-item');
@@ -589,6 +613,7 @@ function renderPrepareChecklist() {
       if (it && it.oia) prepSyncOiaDone(it.oia.id, done.has(id));
       const todoMount = document.getElementById('todoCard');
       if (todoMount && typeof renderTodoCard === 'function') renderTodoCard(todoMount);
+      renderPrepDeadlines();
       refresh();
       return;
     }
@@ -674,6 +699,142 @@ function prepSourceLinks(raw) {
  * 칸으로 나눠 보여준다. 예전엔 원문 칸을 한 줄로 이어 붙여서 조사 메모가
  * 그대로 노출됐다. 문장은 화면용으로 다듬은 *_ko가 있으면 그걸 쓴다(data-source.js).
  */
+/**
+ * '다가오는 마감' — 국제처 일정(OIA.upcoming)과 직접 추가한 할 일(customTodos)을 날짜순으로 섞어
+ * 앞의 3개만 보여 준다. 나머지는 '더보기'. 직접 추가한 할 일만 여기서 체크할 수 있다
+ * (국제처 할 일은 아래 체크리스트 항목에서 체크한다).
+ */
+const PREP_DEADLINE_LIMIT = 3;
+function prepDeadlineRows() {
+  const rows = [];
+  if (typeof OIA !== 'undefined' && OIA.termOf(AppState.profile).data) {
+    const oiaDone = typeof oiaReadDone === 'function' ? oiaReadDone() : new Set();
+    const key = OIA.termOf(AppState.profile).key;
+    OIA.upcoming(AppState.profile, AppState.getProgramRange(), 8)
+      .filter(ev => !oiaDone.has(`${key}:${ev.id}`) && !oiaDone.has(ev.id))
+      .forEach(ev => {
+        // 두 줄 레이아웃이라 D-day(오른쪽 크게)와 날짜(제목 아래 작게)를 따로 만든다
+        let dday = '', cls = '';
+        const date = ev.approx === 'month' ? `${OIA.kst(ev.due).getMonth() + 1}월 중` : OIA.fmtDate(ev.due, { withTime: false });
+        if (ev.approx !== 'month') {
+          const d = OIA.daysUntil(ev.due);
+          dday = d <= 0 && ev.dueTo ? '진행 중' : d === 0 ? '오늘' : `D-${d}`;
+          if (d <= 7) cls = ' is-soon';
+        }
+        rows.push({ kind: 'oia', title: ev.title, sort: ev.due.slice(0, 10), dday, cls, date });
+      });
+  }
+  if (AppState.isAuthed) {
+    // 끝낸 할 일도 지우지 않고 취소선으로 남긴다 — 다시 누르면 되돌린다
+    (AppState.load().customTodos || []).forEach(t => rows.push({
+      kind: 'todo', id: t.id, title: t.title, sort: t.date || '9999', done: !!t.done,
+      dday: t.date ? todoDday(t.date) : '',
+      cls: !t.date ? '' : todoDday(t.date) === '지남' ? ' is-past' : (todoDday(t.date) === '오늘' || Number(todoDday(t.date).slice(2)) <= 7) ? ' is-soon' : '',
+      date: t.date ? `${Number(t.date.slice(5, 7))}월 ${Number(t.date.slice(8, 10))}일` : '기한 없음'
+    }));
+  }
+  // 끝낸 할 일은 맨 아래로(그 안에서도 날짜순)
+  return rows.sort((a, b) => (!!a.done - !!b.done) || a.sort.localeCompare(b.sort));
+}
+function prepDeadlinesHtml() {
+  const rows = prepDeadlineRows();
+  const row = (r, extra) => `
+    <li class="prep-dl__row prep-dl__row--${r.kind}${extra ? ' is-extra' : ''}${r.done ? ' is-done' : ''}">
+      ${r.kind === 'todo'
+        ? `<button type="button" class="prep-dl__check" data-dl-check="${prepEsc(r.id)}" aria-pressed="${!!r.done}" aria-label="${prepEsc(r.title)} ${r.done ? '완료 취소' : '완료'}">${r.done ? '✓' : ''}</button>`
+        : `<span class="prep-dl__dot" aria-hidden="true"></span>`}
+      <div class="prep-dl__body">
+        <span class="prep-dl__name">${prepEsc(r.title)}</span>
+        <span class="prep-dl__sub tnum"><span class="prep-dl__kind">${r.kind === 'todo' ? '내 할 일' : '국제처'}</span> · ${r.date}</span>
+      </div>
+      ${r.dday ? `<span class="prep-dl__dday tnum${r.cls}">${r.dday}</span>` : ''}
+    </li>`;
+  return `
+    <div class="prep-dl" data-prep-dl>
+      <div class="prep-dl__head">
+        <span class="prep-dl__title">다가오는 마감</span>
+        ${PREP_ADD_BTN}
+      </div>
+      ${rows.length ? `
+      <ul class="prep-dl__list">
+        ${rows.slice(0, PREP_DEADLINE_LIMIT).map(r => row(r)).join('')}
+        ${rows.slice(PREP_DEADLINE_LIMIT).map(r => row(r, true)).join('')}
+      </ul>
+      ${rows.length > PREP_DEADLINE_LIMIT ? `<button type="button" class="prep-dl__more" data-dl-more="${rows.length - PREP_DEADLINE_LIMIT}" aria-expanded="false">${rows.length - PREP_DEADLINE_LIMIT}개 더보기</button>` : ''}`
+      : `<p class="prep-dl__empty">다가오는 마감이 없어요.</p>`}
+    </div>`;
+}
+/**
+ * 파견교 지원 서류 — 체크리스트 카드 밖, 바로 아래의 자기 카드. 체크리스트와 함께 보이고 숨는다(서류 칸·출국 전).
+ */
+function renderAppDocsCard() {
+  const docs = document.getElementById('checklistSection');
+  if (!docs) return;
+  let mount = document.getElementById('appDocsSection');
+  if (!mount) {
+    mount = document.createElement('section');
+    mount.id = 'appDocsSection';
+    mount.className = 'card card-pad prep-card';
+  }
+  if (docs.nextElementSibling !== mount) docs.parentNode.insertBefore(mount, docs.nextSibling);
+  mount.innerHTML = applicationDocsHtml();
+  syncAppDocsCard();
+}
+function syncAppDocsCard() {
+  const docs = document.getElementById('checklistSection');
+  const mount = document.getElementById('appDocsSection');
+  if (!docs || !mount) return;
+  mount.style.display = (docs.style.display === 'none' || !mount.innerHTML.trim()) ? 'none' : '';
+}
+
+/** '+ 할 일 추가' — '다가오는 마감' 머리줄 오른쪽. 추가한 할 일은 같은 카드에 날짜순으로 들어간다. */
+const PREP_ADD_BTN = `<button type="button" class="prep-dl__add" data-dl-add><span aria-hidden="true">+</span> 할 일 추가</button>`;
+
+/** 확정 학교 카드 바로 아래(서류·생활 전환 위)에 자기 카드로 그린다. 출국 뒤(전환이 숨으면)엔 감춘다. */
+function renderPrepDeadlines() {
+  const docs = document.getElementById('checklistSection');
+  if (!docs) return;
+  let mount = document.getElementById('prepDeadlines');
+  if (!mount) {
+    mount = document.createElement('section');
+    mount.id = 'prepDeadlines';
+    mount.setAttribute('aria-label', '다가오는 마감');
+  }
+  const sw = document.getElementById('prepSwitch');
+  const anchor = sw || docs;
+  if (mount.nextElementSibling !== anchor) anchor.parentNode.insertBefore(mount, anchor);
+  mount.hidden = !sw || sw.hidden;
+  if (mount.hidden) return;
+  mount.innerHTML = prepDeadlinesHtml();
+  wirePrepDeadlines(mount);
+}
+function wirePrepDeadlines(section) {
+  const box = section.querySelector('[data-prep-dl]');
+  if (!box) return;
+  box.addEventListener('click', (e) => {
+    if (e.target.closest('[data-dl-add]')) {
+      if (!AppState.isAuthed) { location.href = 'auth.html'; return; }
+      openTodoAddPrompt('');
+      return;
+    }
+    const more = e.target.closest('[data-dl-more]');
+    if (more) {
+      const all = box.classList.toggle('is-all');
+      more.textContent = all ? '접기' : `${more.dataset.dlMore}개 더보기`;
+      more.setAttribute('aria-expanded', String(all));
+      return;
+    }
+    const chk = e.target.closest('[data-dl-check]');
+    if (chk) {
+      const wasAll = box.classList.contains('is-all');
+      AppState.toggleTodo(chk.dataset.dlCheck);
+      renderPrepDeadlines();
+      // '더보기'로 펼쳐 둔 상태였으면 다시 그린 뒤에도 펼친 채로
+      if (wasAll) document.querySelector('#prepDeadlines [data-dl-more]')?.click();
+    }
+  });
+}
+
 /** 체크리스트 항목을 To-Do로 — 이미 같은 제목이 있으면 ✓로 보여주고 다시 추가하지 않게 한다. */
 function todoAddBtnHtml(item) {
   const added = AppState.isAuthed && AppState.getTodos().some(t => t.title === item.title);

@@ -2280,3 +2280,83 @@ body[data-page="prepare"] #prepareSchedule { margin: 8px 0 0; }
 body[data-page="prepare"] .page-shell:has(#prepareSchedule:not([hidden])) + .prepare-grid { padding-top: 8px; }
 body[data-page="prepare"] .prepare-grid { gap: 16px; }
 body[data-page="prepare"] .prepare-main, body[data-page="prepare"] .prepare-aside { gap: 16px; }
+
+/* 체크리스트 출처·주의 안내 — 박스 대신 카드 맨 아래 작은 회색 한 줄 */
+.prep-card__note { margin-top: var(--space-4); font-size: var(--fs-micro, 0.75rem); line-height: 1.6; color: var(--ink-400); word-break: keep-all; }
+
+/* 다가오는 마감 — 국제처 일정 + 직접 추가한 할 일, 체크리스트 맨 위 */
+.prep-dl { padding: 14px 16px; border-radius: 22px; background: #fff; border: 1px solid var(--line-100); }
+#prepDeadlines { margin: 0 0 12px; }
+#prepDeadlines[hidden] { display: none; }
+.prep-dl__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.prep-dl__title { font-size: var(--fs-small); font-weight: 800; color: var(--ink-900); }
+.prep-dl__add { display: inline-flex; align-items: center; gap: 4px; border: none; border-radius: 999px; background: var(--key-500); color: var(--on-key, #fff); padding: 8px 14px; font-size: var(--fs-small); font-weight: 800; cursor: pointer; box-shadow: 0 2px 8px rgba(30, 41, 59, .18); }
+.prep-dl__add span { font-size: 1.1em; line-height: 1; }
+.prep-dl__add:active { transform: scale(0.96); }
+.prep-dl__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.prep-dl__row { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: var(--fs-small); }
+.prep-dl__row.is-extra { display: none; }
+.prep-dl.is-all .prep-dl__row.is-extra { display: flex; }
+.prep-dl__tag { flex: 0 0 auto; font-size: 0.68rem; font-weight: 700; color: var(--ink-400); border: 1px solid var(--line-100); border-radius: 6px; padding: 1px 5px; background: #fff; }
+.prep-dl__check { flex: 0 0 auto; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--ink-400); background: #fff; cursor: pointer; padding: 0; }
+.prep-dl__name { flex: 1; min-width: 0; color: var(--ink-900); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prep-dl__due { flex: 0 0 auto; font-size: var(--fs-micro, 0.75rem); color: var(--ink-400); }
+.prep-dl__more { margin-top: 6px; border: none; background: none; padding: 0; font-size: var(--fs-micro, 0.75rem); font-weight: 700; color: var(--ink-600); cursor: pointer; }
+.prep-dl__empty { margin: 0; font-size: var(--fs-small); color: var(--ink-400); }
+
+/* 체크리스트 그룹 — 2×2 칩, 하나만 펼친다 */
+.prep-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 4px; }
+.prep-chip { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line-100); background: #fff; cursor: pointer; font: inherit; text-align: left; color: var(--ink-900); }
+.prep-chip__title { font-size: var(--fs-small); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prep-chip__count { flex: 0 0 auto; font-family: var(--font-mono); font-size: var(--fs-micro, 0.75rem); color: var(--ink-400); }
+.prep-chip.is-active { background: var(--key-500); border-color: var(--key-500); color: var(--on-key, #fff); }
+.prep-chip.is-active .prep-chip__count { color: inherit; opacity: .8; }
+.prep-chip.is-complete:not(.is-active) .prep-chip__count { color: var(--key-500); font-weight: 700; }
+#checklistList .prep-group + .prep-group { margin-top: 0; padding-top: 0; border-top: none; }
+#checklistList .prep-group:not(.is-collapsed) { margin-top: 14px; }
+#checklistList .prep-group.is-collapsed { display: none; }
+#appDocsSection .app-docs { margin-top: 0; padding-top: 0; border-top: none; }
+#appDocsSection .app-docs__title { font-size: var(--fs-body); font-weight: 800; }
+.prep-dl__tag--mine { color: var(--key-500); border-color: var(--key-500); background: #fff; }
+.prep-dl__check { display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: #fff; line-height: 1; }
+.prep-dl__row.is-done .prep-dl__check { background: var(--key-500); border-color: var(--key-500); }
+.prep-dl__row.is-done .prep-dl__name { color: var(--ink-400); text-decoration: line-through; font-weight: 500; }
+.prep-dl__row.is-done .prep-dl__due,
+.prep-dl__row.is-done .prep-dl__tag { opacity: .5; }
+
+/* 다가오는 마감 — 두 줄 줄(제목 / 출처·날짜) + 오른쪽 D-day. 글씨를 본문 크기로 키웠다 */
+.prep-dl { padding: 16px 18px; }
+.prep-dl__title { font-size: var(--fs-body, 1rem); }
+.prep-dl__list { gap: 0; }
+.prep-dl__row { align-items: center; gap: 12px; min-height: 52px; padding: 10px 0; font-size: var(--fs-body, 1rem); border-top: 1px solid var(--line-100); }
+.prep-dl__row:first-child { border-top: none; }
+.prep-dl__row.is-extra { display: none; }
+.prep-dl.is-all .prep-dl__row.is-extra { display: flex; }
+.prep-dl__dot { flex: 0 0 auto; width: 22px; display: flex; justify-content: center; }
+.prep-dl__dot::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-400); }
+.prep-dl__check { width: 22px; height: 22px; font-size: 12px; border-color: var(--key-500); }
+.prep-dl__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.prep-dl__name { font-size: 0.98rem; font-weight: 700; line-height: 1.35; color: var(--ink-900);
+  white-space: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: keep-all; }
+.prep-dl__sub { font-size: 0.8rem; color: var(--ink-600); }
+.prep-dl__row--todo .prep-dl__kind { color: var(--key-500); font-weight: 700; }
+.prep-dl__dday { flex: 0 0 auto; font-size: 0.95rem; font-weight: 800; color: var(--ink-900); font-family: var(--font-mono); }
+.prep-dl__dday.is-soon { color: #c2453b; }
+.prep-dl__dday.is-past { color: var(--ink-400); }
+.prep-dl__row.is-done .prep-dl__name { color: var(--ink-400); text-decoration: line-through; font-weight: 500; }
+.prep-dl__row.is-done .prep-dl__sub,
+.prep-dl__row.is-done .prep-dl__dday { opacity: .45; }
+.prep-dl__more { margin-top: 4px; padding: 8px 0; font-size: var(--fs-small); }
+
+/* 체크리스트 그룹 — 2×2 칩 대신 한 줄 밑줄 탭 */
+.prep-chips { display: flex; grid-template-columns: none; gap: 4px; margin: 0 0 4px; border-bottom: 1px solid var(--line-100); }
+.prep-chip { flex: 1 1 0; min-width: 0; justify-content: center; gap: 5px; padding: 10px 2px 9px; border: none; border-bottom: 2.5px solid transparent; border-radius: 0; background: none; margin-bottom: -1px; color: var(--ink-400); }
+.prep-chip__title { font-size: var(--fs-small); font-weight: 600; }
+.prep-chip__count { font-size: 0.72rem; color: var(--ink-400); }
+.prep-chip.is-active { background: none; border-color: transparent; border-bottom-color: var(--key-500); color: var(--ink-900); }
+.prep-chip.is-active .prep-chip__title { font-weight: 800; }
+.prep-chip.is-active .prep-chip__count { color: var(--ink-600); opacity: 1; }
+/* 탭 폭을 똑같이 나누면 '비자·보험'이 좁은 화면에서 잘린다 — 글자 길이만큼 쓰고 사이를 벌린다 */
+.prep-chips { justify-content: space-between; }
+.prep-chip { flex: 0 0 auto; padding-left: 4px; padding-right: 4px; }
+.prep-chip__title { overflow: visible; text-overflow: clip; }
