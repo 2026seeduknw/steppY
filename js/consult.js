@@ -209,8 +209,127 @@
     return (sc && sc.region) || '기타';
   }
 
+  /**
+   * 신고 · 숨기기 · 작성자 차단 — App Store 심사 가이드라인 1.2(사용자 콘텐츠).
+   *
+   * 신고는 content_reports(supabase/friends.sql + talky_reports.sql)에 쌓이고 운영자가
+   * 대시보드에서 보고 지운다. 로그인해야 신고할 수 있다(쓰기 정책이 authenticated).
+   * 숨기기·차단은 이 기기에만 저장한다 — Talky는 작성자를 드러내지 않아서
+   * "누구를" 막는지 보여 줄 수 없고, 글에 붙은 author_id로만 거른다.
+   * 신고한 글은 신고한 사람에게 바로 숨긴다.
+   */
+  const Talkguard = (function () {
+    const KEY = 'steppy.talky.hidden';
+    let saved;
+    try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { saved = {}; }
+    const sets = {
+      q: new Set(saved.q || []),      // 숨긴 질문 id
+      a: new Set(saved.a || []),      // 숨긴 답변 id
+      u: new Set(saved.u || [])       // 차단한 작성자 id
+    };
+    const save = () => {
+      try { localStorage.setItem(KEY, JSON.stringify({ q: [...sets.q], a: [...sets.a], u: [...sets.u] })); } catch (e) { /* 무시 */ }
+    };
+    const REASONS = [
+      ['abuse', '욕설·혐오·괴롭힘'],
+      ['sexual', '성적인 내용'],
+      ['spam', '스팸·광고'],
+      ['privacy', '개인정보 노출'],
+      ['false', '잘못된 정보'],
+      ['other', '기타']
+    ];
+    const toast = (m) => { if (typeof showToast === 'function') showToast(m); };
+
+    async function report(kind, item, reason) {
+      if (typeof supabaseClient === 'undefined' || !supabaseClient) return false;
+      const { error } = await supabaseClient.from('content_reports').insert({
+        kind, target_id: item.id, target_user: item.authorId || null, reason
+      });
+      if (error) { console.warn('[talky report]', error.message); return false; }
+      if (typeof trackEvent === 'function') trackEvent('talky_report', { kind, reason });
+      return true;
+    }
+
+    /** ⋯ 시트 — kind: 'question' | 'answer'. onChange는 숨김·차단 뒤 화면을 다시 그린다 */
+    function open(kind, item, onChange) {
+      const what = kind === 'question' ? '질문' : '답변';
+      const scrim = document.createElement('div');
+      scrim.className = 'modal-scrim talky-guard';
+      const menu = () => `
+        <div class="modal-panel modal-panel--sm talky-guard__panel">
+          <h2 class="talky-guard__title">이 ${what}</h2>
+          <button type="button" class="talky-guard__row is-danger" data-step="report">신고하기</button>
+          <button type="button" class="talky-guard__row" data-hide>이 ${what} 숨기기</button>
+          ${item.authorId ? '<button type="button" class="talky-guard__row" data-block>이 작성자의 글 모두 숨기기</button>' : ''}
+          <button type="button" class="talky-guard__row is-cancel" data-modal-close>취소</button>
+        </div>`;
+      const reasons = () => `
+        <div class="modal-panel modal-panel--sm talky-guard__panel">
+          <h2 class="talky-guard__title">${what} 신고</h2>
+          <p class="talky-guard__lead">어떤 문제인가요? 운영자가 확인하고 조치해요.<br>신고한 ${what}은 바로 안 보이게 돼요.</p>
+          <div class="talky-guard__reasons" role="radiogroup">
+            ${REASONS.map(([k, label], i) => `
+              <label class="talky-guard__reason"><input type="radio" name="tgReason" value="${k}"${i === 0 ? ' checked' : ''}><span>${label}</span></label>`).join('')}
+          </div>
+          <div class="talky-guard__actions">
+            <button type="button" class="btn btn--ghost" data-modal-close>취소</button>
+            <button type="button" class="btn btn--primary" data-send>신고하기</button>
+          </div>
+        </div>`;
+      scrim.innerHTML = menu();
+      document.body.appendChild(scrim);
+      wireModalDismiss(scrim);
+      requestAnimationFrame(() => openModal(scrim));
+      const done = (msg) => {
+        closeModal(scrim);
+        setTimeout(() => scrim.remove(), 300);
+        if (msg) toast(msg);
+      };
+      const hideItem = () => { sets[kind === 'question' ? 'q' : 'a'].add(item.id); save(); };
+
+      scrim.addEventListener('click', async (e) => {
+        if (e.target.closest('[data-step="report"]')) {
+          if (!AppState.isAuthed) { done('로그인하면 신고할 수 있어요. 숨기기는 지금 바로 할 수 있어요.'); return; }
+          scrim.innerHTML = reasons();
+          wireModalCloseButtons(scrim);
+          return;
+        }
+        if (e.target.closest('[data-hide]')) {
+          hideItem();
+          done(`${what}을 숨겼어요`);
+          onChange();
+          return;
+        }
+        if (e.target.closest('[data-block]')) {
+          if (!window.confirm(`이 작성자가 쓴 질문과 답변이 모두 안 보이게 돼요.\n계속할까요?`)) return;
+          sets.u.add(item.authorId); save();
+          done('이 작성자의 글을 숨겼어요');
+          onChange();
+          return;
+        }
+        const send = e.target.closest('[data-send]');
+        if (send) {
+          send.disabled = true;
+          const reason = scrim.querySelector('input[name=tgReason]:checked').value;
+          const ok = await report(kind, item, reason);
+          if (!ok) { send.disabled = false; toast('신고하지 못했어요. 잠시 후 다시 시도해 주세요.'); return; }
+          hideItem();
+          done('신고했어요. 확인 후 조치할게요.');
+          onChange();
+        }
+      });
+    }
+
+    return {
+      open,
+      hiddenQuestion: (q) => !q.sample && (sets.q.has(q.id) || (q.authorId && sets.u.has(q.authorId))),
+      visibleAnswers: (q) => q.answers.filter(a => !sets.a.has(a.id) && !(a.authorId && sets.u.has(a.authorId)))
+    };
+  })();
+
   function filteredQuestions() {
     const list = allQuestions().filter(q => {
+      if (Talkguard.hiddenQuestion(q)) return false;
       if (state.country && q.country !== state.country) return false;
       if (state.onlyFavorite && (q.sample || !AppState.isQuestionFavorite(q.id))) return false;
       return true;
@@ -250,7 +369,7 @@
     const en = ((MOCK.schools || []).find(sc => sc.country === q.country) || {}).countryEn;
     const flag = en && typeof countryFlag === 'function' ? countryFlag(en) : '';
     return questionCardHtml({
-      id: q.id, flag, country: q.country, title: q.title, count: q.answers.length,
+      id: q.id, flag, country: q.country, title: q.title, count: Talkguard.visibleAnswers(q).length,
       fav: !q.sample && AppState.isQuestionFavorite(q.id),
       meta: `${sName ? `${escapeHtml(sName)} · ` : ''}${timeAgo(q.createdAt)}`
     });
@@ -667,7 +786,8 @@
       <div class="m2d-a">
         <div class="m2d-a__who"><span class="m2d-a__av${i ? ' is-alt' : ''}">${letter}</span>답변 ${letter}${mine ? ' · 내 답변' : ''}</div>
         <p class="m2d-a__body">${escapeHtml(a.body).replace(/\n/g, '<br>')}</p>
-        <div class="m2d-a__foot">${timeAgo(a.createdAt)}${mine ? `<button type="button" class="m2d-del" data-del-answer="${escapeHtml(a.id)}">삭제</button>` : ''}</div>
+        <div class="m2d-a__foot">${timeAgo(a.createdAt)}${mine ? `<button type="button" class="m2d-del" data-del-answer="${escapeHtml(a.id)}">삭제</button>`
+          : a.sample ? '' : `<button type="button" class="m2d-del" data-guard-answer="${escapeHtml(a.id)}">신고</button>`}</div>
       </div>`;
   }
 
@@ -690,6 +810,17 @@
     const sName = q.schoolName || (q.schoolId ? schoolName(q.schoolId) : null);
     const flag = countryFlagFor(q.country) || '🌍';
     const isOwn = AppState.isAuthed && typeof Auth !== 'undefined' && q.authorId === Auth.userId;
+    // 숨긴 답변·차단한 작성자의 답변은 빼고 그린다
+    const answersHtml = () => {
+      const list = Talkguard.visibleAnswers(q);
+      return list.length ? list.map(answerItemTemplate).join('') : '<p class="m2d-empty">아직 답변이 없어요.</p>';
+    };
+    const redrawAnswers = () => {
+      const list = page.querySelector('#mentorAnswerList');
+      list.innerHTML = answersHtml();
+      const head = list.previousElementSibling && list.previousElementSibling.querySelector('h2');
+      if (head) head.textContent = `답변 ${Talkguard.visibleAnswers(q).length}`;
+    };
 
     const page = document.createElement('div');
     page.className = 'mentor-page';
@@ -701,7 +832,8 @@
       <div class="m2d-top">
         <button type="button" class="m2d-back" data-page-close aria-label="뒤로">‹</button>
         <span class="m2d-top__t"><b>질문</b><small>Talky</small></span>
-        ${isOwn && !q.sample ? '<button type="button" class="m2d-del m2d-del--top" data-del-question>삭제</button>' : '<span></span>'}
+        ${q.sample ? '<span></span>' : isOwn ? '<button type="button" class="m2d-del m2d-del--top" data-del-question>삭제</button>'
+          : '<button type="button" class="m2d-more" data-guard-question aria-label="신고·숨기기">⋯</button>'}
       </div>
       <div class="mentor-page__body m2d">
         <p class="m2d-country">${flag} ${escapeHtml(q.country)}${sName ? ` · ${escapeHtml(sName)}` : ''}</p>
@@ -709,8 +841,8 @@
         <p class="m2d-body">${escapeHtml(q.body).replace(/\n/g, '<br>')}</p>
         <div class="m2d-meta">${timeAgo(q.createdAt)}</div>
         ${relatedReviewsHtml(q)}
-        <div class="m2-sec"><h2>답변 ${q.answers.length}</h2></div>
-        <div id="mentorAnswerList">${q.answers.length ? q.answers.map(answerItemTemplate).join('') : '<p class="m2d-empty">아직 답변이 없어요.</p>'}</div>
+        <div class="m2-sec"><h2>답변 ${Talkguard.visibleAnswers(q).length}</h2></div>
+        <div id="mentorAnswerList">${answersHtml()}</div>
       </div>
       ${q.sample ? `
       <div class="m2d-bar"><span class="m2d-bar__in">예시 질문에는 답변할 수 없어요</span></div>` : isOwn ? '' : `
@@ -718,6 +850,8 @@
         <textarea class="m2d-bar__in" name="body" rows="1" required placeholder="알고 계신 범위에서 답변해 주세요."></textarea>
         <button type="submit" class="m2d-bar__btn" id="answerSubmitBtn">등록</button>
       </form>`}`;
+    // 예시 질문의 답변에는 신고 버튼을 두지 않는다
+    if (q.sample) page.querySelectorAll('[data-guard-answer]').forEach(b => b.remove());
     document.body.appendChild(page);
     document.body.classList.add('is-sheet-open');
     requestAnimationFrame(() => page.classList.add('is-open'));
@@ -729,6 +863,16 @@
     };
     page.addEventListener('click', async (e) => {
       if (e.target.closest('[data-page-close]')) { close(); return; }
+      if (e.target.closest('[data-guard-question]')) {
+        Talkguard.open('question', q, () => { close(); renderList(); });
+        return;
+      }
+      const guardA = e.target.closest('[data-guard-answer]');
+      if (guardA) {
+        const a = q.answers.find(x => x.id === guardA.dataset.guardAnswer);
+        if (a) Talkguard.open('answer', a, () => { redrawAnswers(); renderList(); });
+        return;
+      }
       // 내 글 삭제 — 탈퇴해도 Talky 글은 남으므로(이용약관 제18조) 지우려면 여기서 지운다
       if (e.target.closest('[data-del-question]')) {
         const msg = q.answers.length
@@ -747,10 +891,7 @@
         if (!window.confirm('이 답변을 삭제할까요?\n되돌릴 수 없어요.')) return;
         const res = await AppState.deleteAnswer(q.id, delA.dataset.delAnswer);
         if (!res.ok) { if (typeof showToast === 'function') showToast('삭제하지 못했어요. 잠시 후 다시 시도해 주세요.'); return; }
-        const list = page.querySelector('#mentorAnswerList');
-        list.innerHTML = q.answers.length ? q.answers.map(answerItemTemplate).join('') : '<p class="m2d-empty">아직 답변이 없어요.</p>';
-        const head = list.previousElementSibling && list.previousElementSibling.querySelector('h2');
-        if (head) head.textContent = `답변 ${q.answers.length}`;
+        redrawAnswers();
         renderList();
         if (typeof showToast === 'function') showToast('답변을 삭제했어요');
       }
