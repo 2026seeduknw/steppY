@@ -470,6 +470,8 @@ body[data-page="saved"] .saved__head h2 { font-size: 17px; }
 .fav-row__name { font-size: 14px; font-weight: 700; color: var(--v2-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fav-row__meta { font-size: 12px; color: var(--v2-ink-soft); }
 .fav-row__meta b { color: var(--v2-good); }
+/* 즐겨찾기한 학교 → 희망대학표에 담기 */
+.fav-row__add { flex: none; margin-right: 12px; height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--v2-ink, #1E2A3A); color: #fff; font: inherit; font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; }
 /* 제목과 아래 전환 버튼 사이 — 학교 찾기의 제목·검색창 간격(15px)과 같게 */
 body[data-page="credits"] .v2-head { margin-bottom: 15px; }
 /* 단계 아래 작은 날짜(지원 1월 7일 · 배정 1월 20일). 네 칸이 반쪽 상자에 들어가야 해서 한 줄로 작게 */

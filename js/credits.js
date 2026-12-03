@@ -145,7 +145,7 @@
   }
 
   const VERDICTS = [
-    { key: 'likely', label: '인정 가능성 높음', en: 'Pass Likely', short: '높음' },
+    { key: 'likely', label: '추천도 높음', en: 'Pass Likely', short: '높음' },
     { key: 'check', label: '확인 필요', en: 'Check Needed', short: '확인 필요' },
     { key: 'risk', label: '거절 위험', en: 'Risk', short: '위험' }
   ];
@@ -711,10 +711,11 @@
     `;
     }) : `<p class="info-panel__text">${
       selectedCountry || selectedRegion || selectedVerdict
-        ? '조건에 맞는 과목이 없어요.<br>필터를 바꿔보세요.'
+        ? '이 조건으로는 steppY가 찾은 과목이 없어요.<br>필터를 바꿔 보거나, 파견교 수강 편람에서 직접 찾아보세요.'
+        // 자료에 없을 뿐 실제로는 인정받을 과목이 있을 수 있다 — '없다'고 단정하지 않는다
         : schoolName
-          ? `${esc(schoolName)}에는 ${esc(major)} 전공으로 볼 수 있는 과목 자료가 아직 없어요.`
-          : '이 전공은 아직 과목 자료가 없어요.'
+          ? `steppY 자료에서는 ${esc(schoolName)}의 ${esc(major)} 관련 과목을 찾지 못했어요.<br>실제로는 인정받을 수 있는 과목이 있을 수 있으니, 파견교 수강 편람과 소속 학과에 꼭 확인해 보세요.`
+          : 'steppY 자료에서는 이 전공의 과목을 찾지 못했어요.<br>실제로는 인정받을 수 있는 과목이 있을 수 있으니, 파견교 수강 편람과 소속 학과에 꼭 확인해 보세요.'
     }</p>`;
     // 학교 로고는 비율이 제각각이라 면적을 맞춘다(logo-fit.js)
     fitLogosIn(document.getElementById('matchList'), '.v2-xmatch__logo img', { maxW: 30, maxH: 30, area: 26 * 26 });
