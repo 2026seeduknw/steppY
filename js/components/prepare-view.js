@@ -497,7 +497,7 @@ function renderPrepareChecklist() {
   section.innerHTML = prepCardHead('비자 및 서류 체크리스트', 'checklist',
     `<span class="prep-card__pct"><b id="checklistPct">0%</b> 완료</span>`, { noToggle: true }) + `
     <div class="prep-card__body">
-      ${typeof OIA !== 'undefined' && OIA.termOf(AppState.profile).data ? `<p class="prep-card__source">${OIA.termOf(AppState.profile).data.source} 일정 기반이에요.</p><p class="prep-card__warn">일정은 바뀔 수 있으니 <b>국제처 공지로 꼭 다시 확인하세요.</b></p>` : ''}
+      ${typeof OIA !== 'undefined' && OIA.termOf(AppState.profile).data ? `<p class="prep-card__source">${OIA.termOf(AppState.profile).data.source} 일정 기반이에요.</p><p class="prep-card__warn">일정은 바뀔 수 있으니<br><b>국제처 공지로 꼭 다시 확인하세요.</b></p>` : ''}
       <div class="prep-progress" role="progressbar" aria-label="체크리스트 진행률" aria-valuemin="0" aria-valuemax="100">
         <div class="prep-progress__fill" id="checklistBar"></div>
       </div>
@@ -758,7 +758,7 @@ function renderPrepareLiving() {
   if (!section) return;
   // 서류|생활 전환으로 이미 한 카드만 보이니 카드 자체를 접는 버튼은 두지 않는다(묶음별 토글만)
   section.innerHTML = prepCardHead('생활 준비 · 준비물', 'living', '', { noToggle: true }) +
-    `<div class="prep-card__body"><p class="prep-card__source">요금·추천·장학금 조건은 조사 시점 기준이라 바뀌었을 수 있어요.</p><p class="prep-card__warn">가입·신청 전에 <b>공식 안내에서 꼭 직접 확인하세요.</b></p><div class="prep-groups" id="livingGrid"></div></div>`;
+    `<div class="prep-card__body"><p class="prep-card__source">요금·추천·장학금 조건은 조사 시점 기준이라 바뀌었을 수 있어요.</p><p class="prep-card__warn">가입·신청 전에<br><b>공식 안내에서 꼭 직접 확인하세요.</b></p><div class="prep-groups" id="livingGrid"></div></div>`;
   section.classList.remove('is-collapsed');
   const mount = document.getElementById('livingGrid');
   // 보험은 체크리스트 '해외여행자보험 가입' 항목에 들어 있어 여기선 뺀다
