@@ -115,6 +115,13 @@ body[data-page="journal"][data-theme="v2"] #archiveFriendsSec { margin-top: 32px
 .rec-fsheet__save { display: block; width: 100%; height: 48px; margin-top: 22px; border: 0; border-radius: 24px; background: var(--v2-dark); color: #fff; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
 .rec-fsheet__delete { display: block; margin: 10px auto 0; border: 0; background: none; color: var(--v2-bad); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; padding: 6px; }
 .rec-fsheet__delete[hidden] { display: none; }
+.rec-fsheet__ask { margin: 12px 0 0; padding: 14px; border-radius: 14px; background: #FDF1F1; text-align: center; }
+.rec-fsheet__ask[hidden] { display: none; }
+.rec-fsheet__ask p { margin: 0 0 12px; font-size: 13px; font-weight: 600; line-height: 1.5; color: var(--v2-ink); word-break: keep-all; }
+.rec-fsheet__ask div { display: flex; gap: 8px; }
+.rec-fsheet__ask button { flex: 1; height: 40px; border: 0; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.rec-fsheet__askno { background: #fff; color: var(--v2-ink); box-shadow: inset 0 0 0 1.5px #E0DCD1; }
+.rec-fsheet__askyes { background: var(--v2-bad, #D9534F); color: #fff; }
 
 /* ---------------------------------------------------------------- 다이어리 페이지 */
 .rec-page {
@@ -364,14 +371,6 @@ body[data-page="journal"] .rec-calpage .diary-day.is-empty { background: transpa
 }
 .rec-hero__cta span { font-size: 22px; font-weight: 500; line-height: 1; margin-top: -2px; }
 .rec-hero__empty-title { font-size: 17px; margin-bottom: 16px; }
-
-/* 기록하기 온보딩(diary-intro.js) — 실제 화면 카드를 그림으로 쓴다 */
-.dintro-hero { width: 100%; margin-top: 0; }
-.dintro-hero .rec-hero__btn { cursor: default; }
-.rec-hero.dintro-hero .rec-hero__img { height: 240px; max-height: none; object-fit: cover; }
-.dintro-streak { margin-top: 0; }
-.dintro-timeline .arc-sec-home__label { margin: 0 0 4px; }
-.dintro-timeline .ftl__img { cursor: default; height: 170px; max-height: none; object-fit: cover; }
 
 /* 여백 규칙(app_ui.md 8/16/24) — 기록하기 첫 화면.
    제목 ↔ Streak 16, 카드끼리(Streak ↔ 사진) 8, 구역 사이(Recent · Friends Today) 24, 구역 제목 ↔ 내용 12.
@@ -776,23 +775,27 @@ body[data-page="journal"] {
 /* 첫 화면 Recap 카드 */
 .rec-recap-home { margin-top: 10px; }
 .rec-recapcard {
-  width: 100%; margin-top: 12px; display: flex; align-items: center; gap: 12px;
+  position: relative; overflow: hidden;
+  width: 100%; min-height: 96px; margin-top: 12px; display: flex; align-items: center; gap: 12px;
   /* 흰 바탕 위 흰 카드 — 옅은 테두리와 그림자로 띄운다 */
   padding: 16px 16px 16px 18px; border: 1px solid #ECEAE4; border-radius: 20px; background: #fff;
   box-shadow: 0 4px 16px rgba(30, 42, 58, 0.07);
   font: inherit; color: var(--v2-ink); text-align: left; cursor: pointer;
 }
-.rec-recapcard__text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.rec-recapcard__text { position: relative; z-index: 1; flex: 1 1 auto; min-width: 0; padding-right: 120px; display: flex; flex-direction: column; gap: 4px; }
 /* 로고와 같은 어그로체, 색은 구역 제목(Storage·Diary)과 같은 남색 */
 .rec-recapcard__title { font-family: 'SB Aggro Light', var(--font-display); font-size: 22px; font-weight: 400; line-height: 1.15; white-space: nowrap; color: var(--v2-ink); }
 .rec-recapcard__text small { font-size: 12px; font-weight: 600; color: var(--v2-ink-soft); }
-.rec-recapcard__thumbs { flex: none; position: relative; width: 84px; height: 56px; }
-.rec-recapcard__thumbs img {
-  position: absolute; top: 4px; left: calc(var(--i) * 18px); width: 44px; height: 48px; object-fit: cover;
-  border: 2px solid #fff; border-radius: 4px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
-  transform: rotate(calc((var(--i) - 1) * 5deg)); z-index: calc(3 - var(--i));
-}
-.rec-recapcard__arrow { flex: none; font-size: 18px; color: var(--v2-ink-faint); }
+/* 지구본 위를 1시 방향으로 걸어가는 발자국 — 처음보다 3배 느리게(1.05초에 한 걸음) 한 걸음씩 찍히고, 먼저 찍힌 것부터 흐려진다 */
+.rec-steps { position: absolute; right: 118px; bottom: 16px; z-index: 1; width: 0; height: 0; pointer-events: none; }
+.rec-steps i { position: absolute; width: 8px; height: 11px; margin: -5.5px 0 0 -4px; opacity: 0; color: var(--v2-ink, #24344D);
+  animation: rec-step 12.6s linear infinite; animation-delay: calc(var(--k) * 1.05s); }
+.rec-steps svg { display: block; fill: currentColor; }
+@keyframes rec-step { 0% { opacity: 0; } 5% { opacity: .85; } 50% { opacity: .85; } 72%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .rec-steps i { animation: none; opacity: calc(.25 + var(--k) * .1); } }
+/* 오른쪽 끝에 반쯤 걸친 작은 지구본 — 카드 밖으로 나간 부분은 잘린다 */
+.rec-recapcard__globe { position: absolute; right: -70px; top: -30px; width: 260px; height: 260px; pointer-events: none; }
+.rec-recapcard__globe canvas { display: block; width: 260px; height: 260px; }
 
 /* 기록 쓰기 — 사진에서 읽은 찍은 곳·시각·그때 날씨(js/diary-view.js usePhotoPlace) */
 .entry-v2__place { margin: 8px 0 0; font-size: 12px; font-weight: 600; line-height: 1.5; color: var(--v2-ink-soft); }
@@ -851,3 +854,45 @@ body[data-page="journal"] {
 .rec-swatches__label { margin-right: 4px; font-size: 13px; color: var(--ink-600); }
 .rec-swatch { flex: none; width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 1.5px solid #DAD5CB; background: var(--sw); cursor: pointer; }
 .rec-swatch.is-on { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--v2-ink); }
+
+/* ── 노트 표지 — 만들기 창·목록·보기의 첫 장 ───────────────────────── */
+.rec-cover {
+  position: relative; aspect-ratio: 362 / 600; border-radius: 6px 22px 22px 6px; overflow: hidden;
+  background: var(--cv-bg, #24344D); color: var(--cv-ink, #F6F1E6);
+  background-size: cover; background-position: center;
+  box-shadow: 0 6px 18px rgba(30, 42, 58, 0.14), inset 0 0 0 1px rgba(0, 0, 0, 0.04);
+  container-type: inline-size;
+}
+.rec-cover__spine { position: absolute; left: 0; top: 0; bottom: 0; width: 7%; background: rgba(0, 0, 0, 0.10); box-shadow: 1px 0 0 rgba(255, 255, 255, 0.18); }
+.rec-cover__brand { position: absolute; left: 0; right: 0; bottom: 7%; text-align: center; font: 800 5.5cqw/1 Manrope, Pretendard, sans-serif; letter-spacing: 0.04em; opacity: 0.75; }
+.rec-cover.is-photo .rec-cover__brand { color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
+.rec-cover--thumb { border-radius: 4px 10px 10px 4px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.10); }
+
+/* 만들기 창 — 왼쪽 표지 미리보기, 오른쪽 제목·표지 고르기 */
+.rec-dnew__cover, .rec-coversheet__body { display: grid; grid-template-columns: 34% 1fr; gap: 16px; align-items: start; }
+.rec-dnew__coverside, .rec-coversheet__side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.rec-covers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.rec-covers__sw {
+  aspect-ratio: 3 / 4; border: 0; border-radius: 3px 8px 8px 3px; padding: 0; cursor: pointer;
+  background: var(--cv-bg, #eee) center / cover; position: relative;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+.rec-covers__sw.is-photo { background-color: #F3F1EC; color: #6B7585; font-size: 10px; font-weight: 700; line-height: 1.3; box-shadow: inset 0 0 0 1.5px #E0DCD1; }
+.rec-covers__sw.is-on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--v2-ink, #24344D); }
+
+/* 꾸미기 — 이 장 제목 */
+.rec-eptitle { display: flex; align-items: center; gap: 10px; padding: 4px 20px 6px; }
+.rec-eptitle > span { flex: none; font-size: 13px; font-weight: 800; color: var(--v2-ink); }
+.rec-eptitle input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border: 1.5px solid #E0DCD1; border-radius: 12px; font: inherit; font-size: var(--fs-small); background: #fff; }
+
+/* 표지 고치기 창 */
+.rec-coversheet .arc-sheet__panel { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+.rec-coversheet__body { margin: 6px 0 18px; }
+.rec-coversheet .rec-dnew__go { width: 100%; }
+/* 표지 없음 — 미리보기 자리와 고르기 칸 */
+.rec-cover.is-none { background: #FBF8F1; box-shadow: inset 0 0 0 1.5px #E0DCD1; display: grid; place-items: center; }
+.rec-cover__none { display: flex; flex-direction: column; align-items: center; gap: 2cqw; font-size: 8cqw; font-weight: 800; color: #6B7585; text-align: center; }
+.rec-cover__none small { font-size: 6cqw; font-weight: 600; }
+.rec-covers__sw.is-none { background: #FBF8F1; color: #6B7585; font-size: 10px; font-weight: 700; box-shadow: inset 0 0 0 1.5px #E0DCD1; }
+.rec-covers__sw.is-none.is-on, .rec-covers__sw.is-photo.is-on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--v2-ink, #24344D); }
+.rec-book__nav[hidden] { display: none; }

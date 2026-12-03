@@ -2469,14 +2469,14 @@
       </button>`).join('') + (recentFolders().length < 4 ? `
       <button type="button" class="rec-folder rec-folder--new" data-folder-new aria-label="새 폴더 만들기">
         <span class="rec-folder__plus" aria-hidden="true">+</span>
-        <span class="rec-folder__name">새 폴더</span>
-        <span class="rec-folder__meta">이름·색 정하기</span>
+        <span class="rec-folder__name">New folder</span>
       </button>` : '');
   }
   function renderRecapCard() {
     const slot = root && root.querySelector('#recRecapSlot');
     if (!slot || typeof RecordV2 === 'undefined' || !RecordV2.recapCardHtml) return;
     slot.innerHTML = RecordV2.recapCardHtml(recordCtx());
+    if (RecordV2.paintRecapCard) RecordV2.paintRecapCard(slot, recordCtx());
   }
 
   /** Diary 줄 — 꾸민 하루 다이어리를 최근 날짜부터 작은 페이지로 */

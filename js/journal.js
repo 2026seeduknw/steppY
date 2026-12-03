@@ -27,9 +27,9 @@
   function wantsDiary() { return true; }
 
   /**
-   * 비로그인에게는 사진 다이어리 대신 온보딩(js/diary-intro.js)만 보여 준다.
-   * 세션 확인(Auth.init)이 끝나기 전에는 화면을 비워 둔다 — 안 그러면 로그인한 사람도
-   * 온보딩이 잠깐 번쩍인다.
+   * 기록하기 탭은 학교를 확정한 뒤(로그인한 뒤)에만 탭바에 나온다. 그래도 로그인 없이 들어오면
+   * 로그인 화면으로 보낸다(예전 비로그인 안내 화면 diary-intro.js는 2026-12-03에 지웠다).
+   * 세션 확인(Auth.init)이 끝나기 전에는 화면을 비워 둔다.
    */
   let authReady = false;
 
@@ -206,10 +206,9 @@
       if (!authReady) return;
       if (!AppState.isAuthed) {
         if (diaryViewIsMounted()) unmountDiaryView();
-        if (!diaryIntroIsMounted()) mountDiaryIntro(rootMount);
+        location.replace('auth.html');
         return;
       }
-      if (diaryIntroIsMounted()) unmountDiaryIntro();
       if (!diaryViewIsMounted()) mountDiaryView(rootMount);
       return;
     }

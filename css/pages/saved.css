@@ -80,8 +80,8 @@
    한 줄 = 한 학교. 순위 · 이름(+국가·학과·기간 한 줄) · 위아래/고치기. 세로를 아끼려고
    학과·기간 입력은 고치기를 눌렀을 때만 그 줄 아래로 연다(app_ui.md 1장). */
 .wish-note { font-size: var(--fs-micro); color: var(--ink-600); line-height: 1.5; margin: calc(-1 * var(--space-2)) 0 var(--space-2); word-break: keep-all; }
-.wish-warn { word-break: keep-all; font-size: var(--fs-micro); color: var(--amber-700); background: var(--amber-100); border-radius: 10px; padding: 7px 10px; margin-bottom: var(--space-2); }
-.wish-warn a { color: inherit; font-weight: 800; }
+.wish-warn { word-break: keep-all; font-size: var(--fs-micro); color: var(--warn-text); background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 10px; padding: 7px 10px; margin-bottom: var(--space-2); }
+.wish-warn a { color: var(--warn-ink); font-weight: 800; }
 .wish-list { list-style: none; margin: 0; padding: 0; overflow: hidden; }
 .wish-row { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; border-top: 1px solid var(--line-100); }
 .wish-row:first-child { border-top: 0; }

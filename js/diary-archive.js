@@ -17,6 +17,7 @@
 
   /* ------------------------------------------------------------ 꾸밈 팔레트 */
   const COLORS = {
+    cream:    { back: '#e2d9c0', f1: '#fffcf3', f2: '#f8f2e2', dot: '#8a7a55', sw: '#f6efdc' },   // 아이보리(크림) — In Korea 기본색
     beige:    { back: '#cdc2b3', f1: '#e8e0d4', f2: '#ddd3c5', dot: '#8a7a68', sw: '#e3d9cb' },
     sand:     { back: '#d8c29a', f1: '#f3e7cf', f2: '#e9d7b6', dot: '#7d6538', sw: '#ead9b8' },
     pink:     { back: '#ecc0c8', f1: '#fde7eb', f2: '#f7d4db', dot: '#5a1f1f', sw: '#f7d4db' },
@@ -30,9 +31,11 @@
   const PATTERNS = { none: '없음', dots: '물방울', stripes: '줄무늬', grid: '격자', checks: '체크' };
   const EMOJIS = ['', '📸', '☕', '🍽️', '✈️', '🏫', '👭', '📄', '🎵', '🌿', '⭐', '🛍️', '🌆', '💌', '🎞️'];
 
-  // 처음에는 Monthly(파란색) 하나만 — 나머지 폴더는 사용자가 이름·색을 정해 직접 만든다(피드백 2026-11).
+  // 처음 폴더는 둘 — Monthly(파란색, 날짜별 자동)와 In Korea(크림색, 직접 담기). 나머지는 사용자가 만든다(2026-12-03).
+  // In Korea 의 id 는 'inkorea' — 예전 기본 폴더 'korea'(아래 OLD_DEFAULTS)는 비어 있으면 지워지므로 겹치지 않게 다른 id 를 쓴다
   const defaults = () => [
-    { id: 'monthly', name: 'Monthly', color: 'sky', pattern: 'none', emoji: '', type: 'monthly', entryIds: [], children: [] }
+    { id: 'monthly', name: 'Monthly', color: 'sky', pattern: 'none', emoji: '', type: 'monthly', entryIds: [], children: [] },
+    { id: 'inkorea', name: 'In Korea', color: 'cream', pattern: 'none', emoji: '', type: 'manual', entryIds: [], children: [] }
   ];
   // 예전 기본 폴더 다섯 개(Daily·Trip·Campus·Friends·In Korea). 사진을 담지도, 꾸미지도 않은 채 그대로면 지운다
   const OLD_DEFAULTS = { daily: 'Daily', trip: 'Trip', campus: 'Campus', friends: 'Friends', korea: 'In Korea' };
@@ -168,7 +171,7 @@
   const newTile = () => `
     <button type="button" class="arc-folder arc-folder--new" data-new aria-label="새 폴더 만들기">
       <div class="arc-icon">＋</div>
-      <span class="arc-folder__name">새 폴더</span>
+      <span class="arc-folder__name">New folder</span>
     </button>`;
 
   /* ------------------------------------------------------------ 홈: 폴더 / 친구들 */
@@ -373,6 +376,10 @@
         <div class="rec-fsheet__emojis" id="arcEmojis" hidden></div>
         <button type="button" class="rec-fsheet__save" id="arcSave">저장</button>
         <button type="button" class="rec-fsheet__delete" id="arcDelete">폴더 삭제</button>
+        <div class="rec-fsheet__ask" id="arcAsk" hidden role="alertdialog" aria-labelledby="arcAskMsg">
+          <p id="arcAskMsg"></p>
+          <div><button type="button" class="rec-fsheet__askno" data-ask-no>취소</button><button type="button" class="rec-fsheet__askyes" data-ask-yes>삭제</button></div>
+        </div>
       </div>`;
     document.body.appendChild(sheet);
     sheet.addEventListener('click', (e) => {
@@ -385,14 +392,22 @@
         Object.assign(draftTarget, { name: (draft.name || '').trim() || 'Untitled', color: draft.color, pattern: draft.pattern, emoji: draft.emoji, type: draft.type });
         save(); closeSheet(false); refresh(); return;
       }
+      // 삭제는 시트 안에서 한 번 더 묻는다 — window.confirm 은 앱 안 브라우저(미리보기 등)에서 창이 안 뜨고 바로 '취소'가 되어
+      // 눌러도 아무 일이 없는 것처럼 보였다
+      const ask = sheet.querySelector('#arcAsk');
       if (e.target.closest('#arcDelete')) {
         const extra = (draftTarget.children || []).length ? ' 안의 폴더도 함께 사라져요.' : '';
-        if (window.confirm(`'${draftTarget.name}' 폴더를 삭제할까요?${extra} 사진(기록)은 지워지지 않아요.`)) {
-          const i = draftList.indexOf(draftTarget); if (i >= 0) draftList.splice(i, 1);
-          // 지운 폴더를 보고 있었다면 경로에서도 뺀다
-          const si = stack.indexOf(draftTarget); if (si >= 0) stack.length = si;
-          save(); closeSheet(false); refresh();
-        }
+        sheet.querySelector('#arcAskMsg').textContent = `'${draftTarget.name}' 폴더를 삭제할까요?${extra} 사진(기록)은 지워지지 않아요.`;
+        ask.hidden = false; sheet.querySelector('#arcDelete').hidden = true;
+        return;
+      }
+      if (e.target.closest('[data-ask-no]')) { ask.hidden = true; sheet.querySelector('#arcDelete').hidden = false; return; }
+      if (e.target.closest('[data-ask-yes]')) {
+        const i = draftList.indexOf(draftTarget); if (i >= 0) draftList.splice(i, 1);
+        // 지운 폴더를 보고 있었다면 경로에서도 뺀다
+        const si = stack.indexOf(draftTarget); if (si >= 0) stack.length = si;
+        save(); closeSheet(false); refresh();
+        if (typeof showToast === 'function') showToast('폴더를 삭제했어요.');
       }
     });
     sheet.querySelector('#arcName').addEventListener('input', (e) => { draft.name = e.target.value; syncSheet(); });
@@ -425,7 +440,7 @@
     st.textContent = draft.emoji ? `${draft.emoji} 스티커` : '+ 스티커';
   }
   // 시안(Figma 기록하기/저장소)의 여섯 색 + 베이지 두 톤(피드백: 베이지 추가). 옛 폴더가 쓰던 peach·graphite도 그대로 그려진다
-  const SHEET_COLORS = ['beige', 'sand', 'sky', 'mint', 'lavender', 'pink', 'butter', 'peach'];
+  const SHEET_COLORS = ['cream', 'beige', 'sand', 'sky', 'mint', 'lavender', 'pink', 'butter', 'peach'];
   const SHEET_PATS = ['none', 'stripes', 'checks', 'dots', 'grid'];
   function openSheet(node, list, fresh) {
     const s = ensureSheet();
@@ -438,7 +453,8 @@
     s.querySelector('#arcPats').innerHTML = SHEET_PATS.map(k => `<button type="button" class="rec-fsheet__pat" data-pat="${k}" aria-label="${PATTERNS[k]}" title="${PATTERNS[k]}"></button>`).join('');
     s.querySelector('#arcEmojis').innerHTML = EMOJIS.map(e => `<button type="button" class="rec-fsheet__emo" data-emo="${e}" aria-label="${e || '스티커 없음'}">${e || '없음'}</button>`).join('');
     s.querySelector('#arcEmojis').hidden = true;
-    s.querySelector('#arcDelete').hidden = fresh || node.type === 'monthly';
+    s.querySelector('#arcDelete').hidden = fresh || node.type === 'monthly';   // Monthly는 날짜별 자동 폴더라 지우지 않는다
+    s.querySelector('#arcAsk').hidden = true;
     s.querySelector('#arcSave').textContent = fresh ? '만들기' : '저장';
     syncSheet();
     s.hidden = false;
