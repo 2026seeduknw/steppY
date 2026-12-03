@@ -150,9 +150,9 @@ function homeSlot() {
  * SHOW_UNTIL 이 지나면 저절로 사라진다. 다음 개정 때는 VERSION·문구·날짜만 바꾸면 된다.
  */
 const LEGAL_NOTICE = {
-  VERSION: '1.2',
+  VERSION: '1.3',
   SHOW_UNTIL: '2026-12-31',
-  TEXT: '이용약관·개인정보처리방침이 12월 10일부터 바뀌어요 — 광고 없음, 기록의 도시는 나만 보기, 날씨는 서버를 거쳐 조회',
+  TEXT: '이용약관·개인정보처리방침이 12월 10일부터 바뀌어요 — 광고 없음, 위치는 직접 입력(위치정보를 수집하지 않아요), 노래 자동 추천 종료',
   KEY: 'steppy:legal-notice-seen'
 };
 function showLegalNotice(mount) {
@@ -255,12 +255,6 @@ function openAccountSheet() {
           <button type="button" class="btn btn--ghost btn--block account-sheet__departure" id="changeDepartureBtn">출국일 변경</button>` : ''}
           <button type="button" class="btn btn--ghost btn--block" id="signOutBtn">로그아웃</button>
 
-          <!-- 선택 동의 — 언제든 바꿀 수 있어야 한다(위치정보법 제24조, 개인정보 보호법 제37조) -->
-          <div class="account-sheet__loc">
-            <span>위치정보 이용 동의 <b data-consent-state="location"></b></span>
-            <button type="button" class="btn btn--text" data-consent-toggle="location"></button>
-          </div>
-
           <p class="account-sheet__legal"><a href="terms.html">이용약관</a> · <a href="privacy.html">개인정보처리방침</a></p>
 
           <div class="account-danger">
@@ -309,24 +303,6 @@ function openAccountSheet() {
   if (walletBtn) walletBtn.addEventListener('click', () => { close(); openPaywall({ reason: 'menu' }); });
   const departureBtn = sheet.querySelector('#changeDepartureBtn');
   if (departureBtn) departureBtn.addEventListener('click', () => { close(); openDepartureGate({ dismissible: true }); });
-  const CONSENT = {
-    location: { get: () => AppState.locationConsent(), set: (v) => AppState.setLocationConsent(v),
-      off: '위치정보 이용 동의를 철회했어요. 기록에 붙은 도시·나라도 지웠어요.', on: '위치정보 이용에 동의했어요' }
-  };
-  const drawConsent = (kind) => {
-    const on = CONSENT[kind].get() === 'yes';
-    sheet.querySelector(`[data-consent-state="${kind}"]`).textContent = on ? '동의함' : '동의 안 함';
-    sheet.querySelector(`[data-consent-toggle="${kind}"]`).textContent = on ? '철회' : '동의';
-  };
-  Object.keys(CONSENT).forEach(kind => {
-    drawConsent(kind);
-    sheet.querySelector(`[data-consent-toggle="${kind}"]`).addEventListener('click', () => {
-      const on = CONSENT[kind].get() === 'yes';
-      CONSENT[kind].set(on ? 'no' : 'yes');
-      drawConsent(kind);
-      showToast(on ? CONSENT[kind].off : CONSENT[kind].on);
-    });
-  });
 
   sheet.querySelector('#signOutBtn').addEventListener('click', async () => {
     await Auth.signOut();
