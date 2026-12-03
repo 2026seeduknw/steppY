@@ -897,3 +897,17 @@ body[data-page="journal"] {
 .rec-covers__sw.is-none { background: #FBF8F1; color: #6B7585; font-size: 10px; font-weight: 700; box-shadow: inset 0 0 0 1.5px #E0DCD1; }
 .rec-covers__sw.is-none.is-on, .rec-covers__sw.is-photo.is-on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--v2-ink, #24344D); }
 .rec-book__nav[hidden] { display: none; }
+
+/* my steps 안내 팝업 — 도시를 안 남겨 경로가 빈 사람에게 */
+.rec-cityprompt { text-align: center; padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+.rec-cityprompt__globe { font-size: 44px; line-height: 1; margin: 6px 0 10px; }
+.rec-cityprompt__title { margin: 0 0 8px; font-size: 1.15rem; font-weight: 800; color: var(--ink-900, #1E293B); }
+.rec-cityprompt__sub { margin: 0 0 16px; font-size: 0.9rem; line-height: 1.6; color: var(--ink-600, #475569); word-break: keep-all; }
+.rec-cityprompt__sub b { color: var(--ink-900, #1E293B); }
+.rec-cityprompt__list { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.rec-cityprompt__list li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: #F1F5FA; }
+.rec-cityprompt__list li > span { flex: 0 0 auto; font-size: 22px; }
+.rec-cityprompt__list b { display: block; font-size: 0.92rem; color: var(--ink-900, #1E293B); }
+.rec-cityprompt__list small { display: block; margin-top: 2px; font-size: 0.8rem; line-height: 1.45; color: var(--ink-600, #475569); word-break: keep-all; }
+.rec-cityprompt__note { margin: 0 0 14px; font-size: 0.75rem; color: var(--ink-400, #94A3B8); }
+.rec-cityprompt__later { display: block; width: 100%; margin-top: 6px; padding: 12px; border: none; background: none; font: inherit; font-size: 0.88rem; font-weight: 600; color: var(--ink-400, #94A3B8); cursor: pointer; }

@@ -705,6 +705,8 @@
   }
   function openRecap(c) {
     ctx = c;
+    // 도시가 남은 사진이 하나도 없으면 빈 지도 대신, 도시를 남기면 무엇이 생기는지 알려 주는 팝업을 띄운다
+    if (!routeStops(c).length) { openCityPromptSheet(c); return; }
     if (!recapView) {
       recapView = openLayer('rec-recapview rec-layer--photo', 'Recap');
       recapView.innerHTML = headHtml('Recap', '') + '<div class="rec-layer__body"></div>';
@@ -724,6 +726,44 @@
       });
     }
     renderRecap();
+  }
+  /**
+   * my steps 안내 팝업 — 사진에 도시를 안 남겨 경로가 비어 있는 사람에게, 사진을 올릴 때 위치(도시)를 고르면
+   * 지구본 발자국·여행 경로·이동 거리·다녀온 나라가 생긴다고 알려 준다. 사진은 있는데 도시만 빈 경우는 그 수도 알려 준다.
+   */
+  function openCityPromptSheet(c) {
+    const noCity = c.entries().filter(e => (e.photos || []).length && !(typeof placeEn === 'function' && String(placeEn(e.location).city || placeEn(e.location).country || '').trim())).length;
+    const el = document.createElement('div');
+    el.className = 'arc-sheet';
+    el.innerHTML = `
+      <div class="arc-sheet__scrim" data-close></div>
+      <div class="arc-sheet__panel rec-cityprompt" role="dialog" aria-modal="true" aria-labelledby="recCityPromptTitle">
+        <div class="arc-sheet__grip"></div>
+        <div class="rec-cityprompt__globe" aria-hidden="true">🌍</div>
+        <h3 class="rec-cityprompt__title" id="recCityPromptTitle">사진에 도시를 남겨 보세요</h3>
+        <p class="rec-cityprompt__sub">${noCity
+          ? `사진 기록 <b>${noCity}개</b>에 아직 도시가 없어요.<br>`
+          : ''}사진을 올릴 때 <b>위치</b>에서 도시를 고르면<br>my steps 에 이런 게 생겨요.</p>
+        <ul class="rec-cityprompt__list">
+          <li><span aria-hidden="true">👣</span><div><b>지구본 발자국</b><small>다녀온 도시마다 지구본에 발자국이 찍혀요</small></div></li>
+          <li><span aria-hidden="true">✈️</span><div><b>여행 경로 · 이동 거리</b><small>방문한 순서대로 도시를 잇고 총 몇 km를 다녔는지 보여 줘요</small></div></li>
+          <li><span aria-hidden="true">🗺️</span><div><b>다녀온 나라 모아 보기</b><small>오간 나라를 순서대로 정리해 드려요</small></div></li>
+        </ul>
+        <p class="rec-cityprompt__note">정확한 GPS 위치는 저장하지 않고 도시 이름만 써요.</p>
+        ${document.getElementById('recHeadAdd')
+          ? `<button type="button" class="btn btn--primary btn--block" data-city-add>+ 사진 올리러 가기</button>
+        <button type="button" class="rec-cityprompt__later" data-close>다음에 할게요</button>`
+          : `<button type="button" class="btn btn--primary btn--block" data-close>알겠어요</button>`}
+      </div>`;
+    document.body.appendChild(el);
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('is-on')));
+    const close = () => { el.classList.remove('is-on'); setTimeout(() => el.remove(), 340); };
+    el.addEventListener('click', (ev) => {
+      // 기록하기 첫 화면의 '+ 사진 추가'와 같은 길로 보낸다(로그인 확인도 그쪽이 한다)
+      if (ev.target.closest('[data-city-add]')) { close(); const add = document.getElementById('recHeadAdd'); if (add) add.click(); return; }
+      if (ev.target.closest('[data-close]')) close();
+    });
+    el.querySelector('.rec-cityprompt button').focus();
   }
   /** 첫 화면 Recap 카드 — 오른쪽에 반쯤 걸친 작은 지구본에 다닌 도시마다 발자국(paintRecapCard 가 그린다) */
   function recapCardHtml(c) {
