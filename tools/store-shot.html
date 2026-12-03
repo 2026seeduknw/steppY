@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=440">
+<!-- App Store 스크린샷 틀. tools/make-store-shots.sh 가 440x956 @3x(1320x2868)로 찍는다.
+     ?img=…&line1=…&line2=…&eyebrow=…&tint=… -->
+<style>
+  @font-face { font-family: Pretendard; src: url(../assets/fonts/PretendardVariable.woff2) format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: Manrope; src: url(../assets/fonts/Manrope-Variable.woff) format('woff'); font-weight: 200 800; }
+  html, body { margin: 0; width: 440px; height: 956px; overflow: hidden; background: #fff; }
+  .frame { position: fixed; left: 0; top: 0; width: 440px; height: 956px; overflow: hidden; background: #fff; }
+  .card {
+    position: absolute; inset: 14px 14px 14px 14px; border-radius: 44px; overflow: hidden;
+    background: linear-gradient(180deg, #ffffff 0%, #ffffff 30%, var(--tint) 100%);
+    box-shadow: inset 0 0 0 1.5px rgba(30, 42, 58, .07);
+  }
+  .copy { position: absolute; top: 58px; left: 0; right: 0; text-align: center; }
+  .eyebrow { font: 600 15px/1 Manrope, Pretendard, sans-serif; letter-spacing: .02em; color: #566174; margin-bottom: 16px; }
+  h1 { margin: 0; font: 800 33px/1.32 Pretendard, sans-serif; letter-spacing: -.035em; color: #1E2A3A; }
+  .phone {
+    position: absolute; left: 50%; top: 236px; width: 316px; transform: translateX(-50%);
+    padding: 9px; border-radius: 56px; background: #fff;
+    box-shadow: 0 0 0 1.5px rgba(30, 42, 58, .08), 0 24px 60px rgba(30, 42, 58, .16), 0 4px 14px rgba(30, 42, 58, .06);
+  }
+  .phone img { display: block; width: 100%; border-radius: 47px; }
+</style>
+</head>
+<body>
+<div class="frame"><div class="card">
+  <div class="copy">
+    <div class="eyebrow" id="eyebrow"></div>
+    <h1><span id="l1"></span><br><span id="l2"></span></h1>
+  </div>
+  <div class="phone"><img id="shot" alt=""></div>
+</div></div>
+<script>
+  const q = new URLSearchParams(location.search);
+  document.getElementById('shot').src = q.get('img');
+  document.getElementById('l1').textContent = q.get('line1') || '';
+  document.getElementById('l2').textContent = q.get('line2') || '';
+  document.getElementById('eyebrow').textContent = q.get('eyebrow') || '';
+  document.documentElement.style.setProperty('--tint', q.get('tint') || '#E6EEF7');
+</script>
+</body>
+</html>
