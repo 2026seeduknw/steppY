@@ -304,7 +304,13 @@ body[data-page="prepare"] .page-shell.prepare-hero {
 /* 다가오는 국제처 일정 두 줄 — 학교 카드 아래(홈과 같은 꼴) */
 #prepareSchedule { margin: 12px 0 4px; padding: 10px 14px; border-radius: 22px; background: #fff; border: 1px solid var(--line-100); }
 /* 체크리스트 — 국제처 일정 기반 안내 한 줄, 기본 항목에 합친 국제처 설명 */
-.prep-card__source { margin: 0 0 10px; font-size: var(--fs-micro); color: var(--ink-400); }
+.prep-card__source { margin: 0 0 6px; font-size: var(--fs-micro); color: var(--ink-400); }
+/* "꼭 다시 확인하세요"는 출처 줄보다 크게, 노란 띠로 — 작은 회색 글씨라 지나치기 쉬웠다 */
+.prep-card__warn {
+  margin: 0 0 12px; padding: 9px 12px; border-radius: 12px; background: #FFF6E5; border: 1px solid #F1DDB2;
+  font-size: var(--fs-small); line-height: 1.5; color: var(--ink-700); word-break: keep-all;
+}
+.prep-card__warn b { color: #8A5A00; }
 .step-item__oia { margin-top: 6px; font-size: var(--fs-micro); line-height: 1.55; color: var(--ink-600); word-break: keep-all; }
 .step-item__oia b { margin-right: 4px; color: var(--ink-900); }
 .step-item__due .oia-tl__dday { margin-right: 4px; }

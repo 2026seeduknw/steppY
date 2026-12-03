@@ -612,10 +612,10 @@ body[data-page="saved"] .wish-warn { margin-bottom: 16px; }
 body[data-page="saved"] .wish-warn + .wish-warn { margin-top: -8px; }
 body[data-page="saved"] .saved__section + .saved__section { margin-top: 22px; }   /* 제목 줄 높이 위 여유 2px을 빼 보이는 거리 24 */
 
-/* 여백 규칙(app_ui.md 8/16/24) — 학점 인정. 검색 칸·조회 버튼끼리 8px, 직접 확인 안내 ↔ 결과 16px */
+/* 여백 규칙(app_ui.md 8/16/24) — 학점 인정. 검색 칸·조회 버튼끼리 8px, 직접 확인 안내 ↔ 검색 칸 16px */
 body[data-page="credits"] .match-query { gap: 8px; }
 body[data-page="credits"] .match-query__row { gap: 8px; }
-body[data-page="credits"] .verify-note + #matchList { margin-top: 16px; }
+body[data-page="credits"] .mode-toggle + .verify-note { margin: 0 0 16px; }
 
 
 /* ---------------------------------------------------------------- 학교 찾기 — 지구본 보기 */

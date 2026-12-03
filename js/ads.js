@@ -34,7 +34,7 @@ const Ads = {
   /** 학교 확정 전 — 화면(body[data-page])마다 이 요소 바로 뒤에 광고 자리를 둔다 */
   SLOT_AFTER: {
     search: '#schoolPager',
-    credits: '#matchList',
+    credits: '#matchList + .verify-note',   // 결과 아래 '꼭 직접 확인하세요' 다음에 — 결과와 안내 사이를 광고가 끊지 않게
     // 로그인 전에는 목록 대신 잠금 미리보기가 그려진다 — 그 아래에 둔다
     consult: '#mentorList, #mentorQaPanel .mentor-preview'
   },
