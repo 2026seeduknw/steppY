@@ -470,7 +470,7 @@ const AppState = {
     document.dispatchEvent(new CustomEvent('consent:changed', { detail: { kind, state } }));
   },
   // 위치정보 동의(locationConsent)는 2026-12 뺐다 — 장소를 회원이 직접 고르게 바뀌어 위치정보를 수집하지 않는다.
-  /** 광고 동의 — 2026-11-26 광고를 넣지 않기로 해 항상 'no'(RELEASE.ads 도 꺼져 있다). 광고를 다시 넣으려면 동의를 먼저 받는다 */
+  /** 광고 동의 — 2026-11-26 광고를 넣지 않기로 해 항상 'no'(2026-12-04 AdMob 코드도 뺐다). 광고를 다시 넣으려면 동의를 먼저 받는다 */
   adConsent() { return 'no'; },
   getConfirmedSchool() {
     const id = this.load().confirmedSchoolId;
