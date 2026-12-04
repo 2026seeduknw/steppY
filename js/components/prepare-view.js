@@ -788,7 +788,7 @@ function syncAppDocsCard() {
 }
 
 /** '+ 할 일 추가' — '다가오는 마감' 머리줄 오른쪽. 추가한 할 일은 같은 카드에 날짜순으로 들어간다. */
-const PREP_ADD_BTN = `<button type="button" class="prep-dl__add" data-dl-add><span aria-hidden="true">+</span> 할 일 추가</button>`;
+const PREP_ADD_BTN = `<button type="button" class="prep-dl__add" data-dl-add><span aria-hidden="true">+</span> 할 일 추가하기</button>`;
 
 /** 확정 학교 카드 바로 아래(서류·생활 전환 위)에 자기 카드로 그린다. 출국 뒤(전환이 숨으면)엔 감춘다. */
 function renderPrepDeadlines() {

@@ -355,3 +355,40 @@ body[data-page="prepare"] .page-shell.prepare-hero {
 #livingGrid .prep-group:first-child { margin-top: 4px; }
 /* 요금 줄과 아래 안내 상자 사이 여백 */
 .living-facts + .living-card__note, .living-facts + .scholarship-list { margin-top: 12px; }
+
+/* ---------------------------------------------------------------------------
+   준비하기에 초록 입히기 — 남색·흰색만 있어 무겁고 꽉 차 보였다.
+   학점 인정 '조회하기'의 올리브(#647845)를 가져왔다.
+   처음엔 버튼·탭·카드 바탕까지 칠했는데 과했다 — "끝냈다/진행"을 뜻하는 자리
+   (마감 점·체크 동그라미·진행 막대)에만 남긴다. 버튼·탭·카드는 남색·흰색 그대로.
+   --------------------------------------------------------------------------- */
+body[data-page="prepare"] {
+  --prep-olive: #647845;
+  --prep-olive-deep: var(--mint-500);
+}
+/* 다가오는 마감 — 점과 체크만 초록 */
+body[data-page="prepare"] .prep-dl__dot::before { background: var(--prep-olive); opacity: .55; }
+body[data-page="prepare"] .prep-dl__check { border-color: var(--prep-olive); }
+body[data-page="prepare"] .prep-dl__row.is-done .prep-dl__check { background: var(--prep-olive); border-color: var(--prep-olive); }
+body[data-page="prepare"] .prep-dl__row--todo .prep-dl__kind { color: var(--prep-olive-deep); }
+/* 진행 막대 · 체크리스트 동그라미 */
+body[data-page="prepare"] .prep-progress__fill { background: var(--prep-olive); }
+body[data-page="prepare"] .step-item.is-done:not(:last-child)::before { background: var(--prep-olive); }
+body[data-page="prepare"] .step-item.is-done .step-item__dot { background: var(--prep-olive); border-color: var(--prep-olive); }
+body[data-page="prepare"] .step-item.is-current .step-item__dot { border-color: var(--prep-olive); }
+/* 체크리스트 글씨도 한 단계 가볍게(다가오는 마감과 같게) */
+body[data-page="prepare"] .step-item__title { font-weight: 600; color: var(--ink-700); }
+body[data-page="prepare"] .step-item__due { font-size: 1rem; font-weight: 600; color: var(--ink-600); }
+body[data-page="prepare"] .step-item__due .oia-tl__dday { font-weight: 700; }
+/* 할 일 추가하기 버튼 — 굵고 커서 카드 제목보다 튀었다. 얇고 작게 */
+body[data-page="prepare"] .prep-dl__add { padding: 6px 12px; font-size: 12px; font-weight: 600; gap: 3px; box-shadow: none; }
+/* 서류 / 생활 전환 — 48px 막대가 두꺼웠다. 가로는 그대로 두고 위아래만 얇게(약 36px) */
+body[data-page="prepare"] .prep-switch { padding: 3px; }
+body[data-page="prepare"] .prep-switch button { padding: 5px 0; }
+/* 파견교 지원 서류 — 할 일이 아니라 참고 안내. 옅은 세이지 바탕 + 그림자 없이 납작하게 두어
+   위 체크리스트(흰 카드, 그림자)보다 한 발 물러나 보이게 한다. 칩·링크는 흰 바탕이라 그대로 뜬다 */
+body[data-page="prepare"] #appDocsSection { background: #F8FAF4; border-color: #EAEFE0; box-shadow: none; }   /* --amber-100(#F1F4EA)도 진해서 흰색 쪽으로 반쯤 */
+body[data-page="prepare"] #appDocsSection .living-docs li,
+body[data-page="prepare"] #appDocsSection .app-docs__links a { background: #fff; border-color: #E3E9D5; }
+/* 바로 위 체크리스트 카드 — 아래 참고 카드가 납작해지니 그림자가 상대적으로 커 보였다. 살짝만 줄인다(이 카드만) */
+body[data-page="prepare"] #checklistSection { box-shadow: inset 0 1px 0 #fff, 0 12px 24px -14px rgba(35, 53, 77, .2); }
