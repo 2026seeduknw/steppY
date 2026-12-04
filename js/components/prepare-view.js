@@ -456,7 +456,7 @@ function prepMergedChecklist() {
   return all.sort((a, b) => rank(a) - rank(b));
 }
 
-/** 끝의 괄호 설명은 다음 줄에 회색으로 — '연세대 등록금 납부 (휴학 중이면 복학 신청)' */
+/** 끝의 괄호 설명은 다음 줄에 회색으로 — '연세대 등록금 납부 (휴학 중이라면 복학 신청)' */
 function prepTitleHtml(title) {
   const m = String(title).match(/^(.*\S)\s*\(([^()]+)\)$/);
   return m ? `${m[1]}<small class="step-item__note">${m[2]}</small>` : title;

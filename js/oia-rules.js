@@ -55,7 +55,7 @@ const OIA = (function () {
         { id: 'scholar-oia', phase: 'placed', date: '2027-04-01', approx: 'month', title: '글로벌리더·교류활성화 장학금 선발 (4월)', info: true },
         { id: 'orientation', phase: 'placed', date: '2027-05-01', approx: 'month', title: '파견예정자 사전교육 (5월 중)', detail: '정확한 날짜는 추후 공지.', info: true },
         { id: 'cancel', phase: 'placed', date: '2027-07-30', title: '파견 취소 신청 마감', detail: '취소하면 시점과 상관없이 패널티와 봉사 의무가 생기고, 이후 국제처 해외파견에 다시 지원할 수 없어요(책자는 정규학기, 홈페이지는 모든 프로그램이라고 적어요).', info: true },
-        { id: 'tuition', phase: 'placed', title: '연세대 등록금 납부 (휴학 중이면 복학 신청)', detail: '본교 학사일정에 맞춰요. 미납하거나 휴학하면 미등록 제적돼요. 출국한 뒤여도 기간 안에만 하면 돼요.' },
+        { id: 'tuition', phase: 'placed', title: '연세대 등록금 납부 (휴학 중이라면 복학 신청)', detail: '본교 학사일정에 맞춰요. 미납하거나 휴학하면 미등록 제적돼요. 출국한 뒤여도 기간 안에만 하면 돼요.' },
         { id: 'departure-report', phase: 'placed', rel: { from: 'start', days: -7 }, title: '출국신고서 + 여행자보험 증서 제출', detail: '출국 1주일 전까지 연세포탈로.' },
         { id: 'extra-pledge', phase: 'placed', rel: { from: 'start', days: -7 }, only: 'lastSemester', title: '초과학기 서약서 제출', detail: '정규학기 마지막 학기(8학기, 건축 5년제 10학기)에 파견되는 경우.' },
         { id: 'no-leave', phase: 'abroad', title: '파견 중에는 휴학할 수 없어요', detail: '파견 기간 중간의 연세대 계절학기도 들을 수 없어요(파견 전후 계절학기는 가능).', info: true },

@@ -400,3 +400,13 @@ body[data-page="prepare"] #checklistSection .step-item__due { color: #4A5640; }
 body[data-page="prepare"] #checklistSection .prep-chip.is-active { color: #263020; }
 /* 체크리스트 완료율 숫자 — 진행 막대와 같은 올리브 */
 body[data-page="prepare"] #checklistSection .prep-card__pct b { color: var(--prep-olive); }
+/* 끝낸 항목 — 위 초록 글씨 규칙(#checklistSection)이 원래의 흐림(.is-done)보다 우선해 줄만 그어지고 진하게 남았다. 다시 흐리게 */
+body[data-page="prepare"] #checklistSection .step-item.is-done .step-item__title,
+body[data-page="prepare"] #checklistSection .step-item.is-done .step-item__note { color: var(--ink-400); text-decoration-color: rgba(122, 132, 148, .6); }
+body[data-page="prepare"] #checklistSection .step-item.is-done .step-item__due,
+body[data-page="prepare"] #checklistSection .step-item.is-done .step-item__due .oia-tl__dday { color: var(--ink-400); }
+/* 동그라미·잇는 선·진행 막대 — 올리브를 한 단계 연하게 */
+body[data-page="prepare"] { --prep-olive: #7D9160; }
+/* '8% 완료'의 '완료' — 연회색이라 숫자에 비해 흐렸다 */
+body[data-page="prepare"] #checklistSection .prep-card__pct { color: var(--ink-600); }
+body[data-page="prepare"] #checklistSection .prep-card__pct b { color: var(--prep-olive-deep); }
