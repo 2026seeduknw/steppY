@@ -928,10 +928,18 @@ function renderPrepareLiving() {
     mount.innerHTML = `<p class="info-panel__text">서비스 준비 중이에요.</p>`;
     return;
   }
-  const livingOpen = prepRead('living_groups_open', []);
-  // 넷을 전부 펼쳐 두면 화면 두 판이 설명문으로 찬다. 제목만 세워 두고 필요한
-  // 항목만 열어 보게 한다 — 보험을 알아보는 날과 계좌를 여는 날은 다르다.
-  mount.innerHTML = keys.map(k => {
+  // 서류 체크리스트처럼 위쪽 탭으로 한 묶음씩 본다(장학금 | 통신사 | 계좌 개설).
+  // 전부 펼치면 화면 두 판이 설명문으로 차서 — 보험을 알아보는 날과 계좌를 여는 날은 다르다. 고른 탭은 기억한다
+  let livingTab = prepRead('living_tab', null);
+  if (!keys.includes(livingTab)) livingTab = keys[0];
+  const LIVING_SHORT = { scholarship: '장학금', telecom: '통신사', bank: '계좌 개설' };
+  mount.innerHTML = `
+    <div class="prep-chips" role="tablist" aria-label="생활 준비 분류">
+      ${keys.map(k => `
+      <button type="button" class="prep-chip${livingTab === k ? ' is-active' : ''}" role="tab" data-living-pick="${k}" aria-selected="${livingTab === k}">
+        <span class="prep-chip__title">${prepEsc(LIVING_SHORT[k] || cards[k].title)}</span>
+      </button>`).join('')}
+    </div>` + keys.map(k => {
     const d = cards[k];
     // 장학금은 국제처 책자(Ch.10) 목록을 쓴다. 학점처럼 앱이 아는 조건만 미리 견주고,
     // 국적·학자금 구간처럼 받지 않는 정보는 조건 문장으로만 보여준다.
@@ -949,16 +957,8 @@ function renderPrepareLiving() {
         <p class="living-card__note">문의 · 국제처 국제팀 02-2123-4704 / sap@yonsei.ac.kr</p>
       </div>` : '';
     const links = d.source ? prepSourceLinks(d.source) : '';
-    // 서류 체크리스트와 같은 꼴 — 묶음 제목 줄을 눌러 접고 편다. 처음엔 접어 두고, 연 것은 기억한다
-    const open = livingOpen.includes(k);
     return `
-      <div class="prep-group living-group${open ? '' : ' is-collapsed'}" data-living="${k}">
-        <h3 class="prep-group__head">
-          <button type="button" class="prep-group__title" data-living-toggle aria-expanded="${open}">
-            ${prepEsc(d.title)}
-            <span class="prep-group__caret" aria-hidden="true">${CHEVRON_SVG}</span>
-          </button>
-        </h3>
+      <div class="prep-group living-group${livingTab === k ? '' : ' is-collapsed'}" data-living="${k}" role="tabpanel" aria-label="${prepEsc(d.title)}">
         <div class="living-group__body">
           ${steppyPickHtml((d.rows.find(([l]) => l === '추천') || [])[1])}
           <dl class="living-facts">
@@ -977,15 +977,17 @@ function renderPrepareLiving() {
       </div>`;
   }).join('');
 
-  mount.querySelectorAll('.living-group').forEach(g => {
-    const btn = g.querySelector('[data-living-toggle]');
-    btn.addEventListener('click', () => {
-      const open = !g.classList.toggle('is-collapsed');
-      btn.setAttribute('aria-expanded', String(open));
-      const set = new Set(prepRead('living_groups_open', []));
-      if (open) set.add(g.dataset.living); else set.delete(g.dataset.living);
-      prepWrite('living_groups_open', [...set]);
+  mount.addEventListener('click', (e) => {
+    const pick = e.target.closest('[data-living-pick]');
+    if (!pick) return;
+    const next = pick.dataset.livingPick;
+    prepWrite('living_tab', next);
+    mount.querySelectorAll('[data-living-pick]').forEach(c => {
+      const on = c.dataset.livingPick === next;
+      c.classList.toggle('is-active', on);
+      c.setAttribute('aria-selected', String(on));
     });
+    mount.querySelectorAll('.living-group').forEach(g => g.classList.toggle('is-collapsed', g.dataset.living !== next));
   });
 }
 

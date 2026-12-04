@@ -410,3 +410,9 @@ body[data-page="prepare"] { --prep-olive: #7D9160; }
 /* '8% 완료'의 '완료' — 연회색이라 숫자에 비해 흐렸다 */
 body[data-page="prepare"] #checklistSection .prep-card__pct { color: var(--ink-600); }
 body[data-page="prepare"] #checklistSection .prep-card__pct b { color: var(--prep-olive-deep); }
+/* 생활 준비 — 서류 체크리스트와 같은 탭(장학금 | 통신사 | 계좌 개설). 고른 묶음 하나만 보인다 */
+#livingGrid .prep-group + .prep-group { margin-top: 0; padding-top: 0; border-top: none; }
+#livingGrid .prep-group:not(.is-collapsed) { margin-top: 14px; }
+#livingGrid .prep-group.is-collapsed { display: none; }
+#livingGrid .prep-chips { justify-content: flex-start; gap: 18px; }
+#livingGrid .prep-chip { flex: 0 0 auto; padding-left: 0; padding-right: 0; }
