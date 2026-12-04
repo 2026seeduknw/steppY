@@ -443,35 +443,9 @@ const AppState = {
     return { ok: true };
   },
 
-  /* ------------------------------------------------ 선택 동의(위치·광고)와 위치 이용 기록
-   * 가입 화면에서 [선택] 항목으로 한 번에 받고(auth.html), 계정 메타데이터(user_metadata.consent_*)에 남긴다.
-   * 다른 기기에서도 같아야 하므로 계정 값이 정본이고, 이 기기의 localStorage는 빠른 사본이다.
-   *   'yes' | 'no' | null(아직 안 물음 — 이 동의 목록이 생기기 전에 가입한 계정, 또는 둘러보기)
-   * 위치: 위치를 쓸 때마다 이용사실 확인자료를 남기고(위치정보법 제16조 제2항), 철회하면 지운다(제24조 제4항).
-   * 광고: 따로 동의받지 않는다 — 로그인한 iOS 앱 회원에게 띄우고, 국외 이전은 개인정보처리방침에 공개한다
-   *   (개인정보 보호법 제28조의8 제1항 제3호). 둘러보기·웹에는 광고가 없다.
-   */
-  _consentKey(kind) {
-    const uid = (this.isAuthed && typeof Auth !== 'undefined') ? Auth.userId : 'guest';
-    return `steppy_${kind}_consent_${uid}`;
-  },
-  _consent(kind) {
-    try { const v = JSON.parse(localStorage.getItem(this._consentKey(kind)) || 'null'); if (v && v.state) return v.state; } catch (e) { /* 무시 */ }
-    const meta = (this.isAuthed && typeof Auth !== 'undefined' && Auth.user && Auth.user.user_metadata) || {};
-    const v = meta[`consent_${kind}`];
-    return v === 'yes' || v === 'no' ? v : null;
-  },
-  _setConsent(kind, state) {
-    try { localStorage.setItem(this._consentKey(kind), JSON.stringify({ state, at: new Date().toISOString() })); } catch (e) { /* 무시 */ }
-    if (this.isAuthed && typeof supabaseClient !== 'undefined' && supabaseClient) {
-      supabaseClient.auth.updateUser({ data: { [`consent_${kind}`]: state, consent_optional_at: new Date().toISOString() } })
-        .then(({ error }) => { if (error) console.warn('[consent]', error.message); });
-    }
-    document.dispatchEvent(new CustomEvent('consent:changed', { detail: { kind, state } }));
-  },
-  // 위치정보 동의(locationConsent)는 2026-12 뺐다 — 장소를 회원이 직접 고르게 바뀌어 위치정보를 수집하지 않는다.
-  /** 광고 동의 — 2026-11-26 광고를 넣지 않기로 해 항상 'no'(2026-12-04 AdMob 코드도 뺐다). 광고를 다시 넣으려면 동의를 먼저 받는다 */
-  adConsent() { return 'no'; },
+  /* 선택 동의(위치·광고)는 없다 — 위치정보 동의는 2026-12(약관 1.3)에 장소를 직접 넣게 바뀌며 뺐고,
+   * 광고는 2026-11-26에 넣지 않기로 해 2026-12-04 AdMob 코드까지 뺐다. 가입 때 받는 건 필수 3가지뿐이다(auth.html).
+   * 다시 넣게 되면 약관·방침을 먼저 개정하고 [선택] 항목으로 따로 받는다. 예전 코드는 git 기록에 있다. */
   getConfirmedSchool() {
     const id = this.load().confirmedSchoolId;
     return id ? MOCK.schools.find(sc => sc.id === id) : null;
