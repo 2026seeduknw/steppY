@@ -111,7 +111,7 @@
     }
     if (mode === 'signup' && password.length < 6) return showError('비밀번호는 6자 이상이어야 해요.');
     if (mode === 'signup' && agreeField && !['agree_age', 'agree_terms', 'agree_privacy'].every(k => fd.get(k))) {
-      return showError('[필수] 항목에 모두 동의해야 가입할 수 있어요.');
+      return showError('[필수] 항목을 모두 체크해야 가입할 수 있어요.');
     }
 
     submit.disabled = true;

@@ -26,6 +26,9 @@ const TEST_EMAIL_DOMAIN = '@steppy.test';
  */
 const HAS_LOGGED_IN_KEY = 'steppy:has-logged-in';
 
+/** 가입 때 동의하는 이용약관·개인정보처리방침 버전 — 두 문서의 '버전 x.y'와 같게 둔다 */
+const LEGAL_VERSION = '1.3';
+
 const Auth = {
   session: null,
   _ready: null,
@@ -124,10 +127,12 @@ const Auth = {
       email,
       password,
       // handle_new_user() 트리거가 name을 읽어 profiles.name을 채운다.
-      // 가입 때 받은 동의도 계정에 함께 남긴다(필수 동의 시각, 선택 동의 여부) — 어느 기기에서 로그인해도 같다
+      // 가입 때 받은 동의도 계정에 함께 남긴다(필수 동의 시각과 그때의 약관·방침 버전) — 어느 기기에서 로그인해도 같다.
+      // 약관·개인정보처리방침 버전을 올리면 LEGAL_VERSION도 같이 올린다(terms.html·privacy.html의 legal__meta)
       options: { emailRedirectTo: `${base}/auth.html`, data: {
         name: name || null,
         consent_required_at: at,
+        consent_version: LEGAL_VERSION,
       } }
     });
     if (error) throw error;

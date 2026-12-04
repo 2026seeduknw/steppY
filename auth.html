@@ -67,8 +67,10 @@
       <p>지원·배정·학점 인정은 국제처와 소속 학과가 정해요.<br>신청 전에 <strong>공식 안내를 본인이 꼭 확인</strong>해 주세요.</p>
     </div>
 
-    <!-- 회원가입일 때만 — 동의를 한 번에 받는다. 필수와 선택을 나누고 항목마다 따로 체크할 수 있게(개인정보 보호법 제22조).
-         선택 항목(위치)을 거절해도 가입은 된다. 결과는 계정 메타데이터에 남긴다(js/auth.js signUp) -->
+    <!-- 회원가입일 때만 — 필수 3가지를 항목마다 따로 체크하게. 선택 항목은 없다.
+         개인정보는 "동의"가 아니라 "확인" — 서비스에 필요한 정보는 계약 이행(개인정보 보호법 제15조 제1항 제4호)으로
+         처리하므로 동의를 받지 않고 처리방침을 알린다(2023 개정법, 방침 4항 표의 근거와 맞춤)
+         (위치정보 동의는 약관 1.3에서, 광고는 2026-12에 뺐다). 동의 시각·약관 버전은 계정 메타데이터에 남긴다(js/auth.js signUp) -->
     <fieldset class="auth__consents" id="authAgree" hidden>
       <legend class="sr-only">약관 동의</legend>
       <div class="auth__consent auth__consent--all">
@@ -93,7 +95,7 @@
       <div class="auth__consent">
         <label class="auth__consent-label">
           <input type="checkbox" name="agree_privacy" data-consent required>
-          <span><b>[필수]</b> 개인정보 수집·이용 동의</span>
+          <span><b>[필수]</b> 개인정보처리방침을 확인했어요</span>
         </label>
         <a class="auth__consent-view" href="privacy.html" target="_blank" rel="noopener">보기</a>
       </div>
