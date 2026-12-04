@@ -10,7 +10,6 @@
     "push": "node tools/send-push.mjs"
   },
   "dependencies": {
-    "@capacitor-community/admob": "^8.1.0",
     "@capacitor/app": "^8.1.1",
     "@capacitor/cli": "^8.5.2",
     "@capacitor/core": "^8.5.2",

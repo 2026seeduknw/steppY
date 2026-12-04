@@ -33,8 +33,6 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
-	<key>GADApplicationIdentifier</key>
-	<string>ca-app-pub-8842036587248586~4185814018</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
@@ -43,13 +41,6 @@
 	<string>기록에 붙일 사진을 그 자리에서 찍기 위해 카메라를 사용해요. 찍은 사진은 회원님의 기록에만 저장돼요.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>고른 사진을 기록에 붙이기 위해 사진 보관함을 열어요. 고른 사진만 회원님의 기록에 저장돼요.</string>
-	<key>SKAdNetworkItems</key>
-	<array>
-		<dict>
-			<key>SKAdNetworkIdentifier</key>
-			<string>cstr6suwn9.skadnetwork</string>
-		</dict>
-	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
