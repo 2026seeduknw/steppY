@@ -13,8 +13,8 @@
  *   (Resend / SendGrid / SES 등)를 Supabase 대시보드에 연결해야 한다.
  */
 
-/** 가입 가능한 메일 도메인. 서버(auth.users의 enforce_yonsei_email 트리거)와 같은 규칙. */
-const ALLOWED_EMAIL_DOMAIN = '@yonsei.ac.kr';
+/* 가입 메일 제한은 2026-12-06에 풀었다 — 누구나 이메일로 가입한다(App Store 심사 3.2, 연세대생이 아니어도
+   쓸 수 있는 정보가 대부분). 서버 트리거도 supabase/open_signup.sql로 지운다. */
 /** 베타 테스트 계정 도메인. 로그인만 된다 — 계정은 운영진이 Supabase 대시보드에서 만든다(supabase/test_accounts.sql). */
 const TEST_EMAIL_DOMAIN = '@steppy.test';
 
@@ -33,15 +33,10 @@ const Auth = {
   session: null,
   _ready: null,
 
-  /**
-   * 연세대 메일인지. 화면에서 먼저 걸러 친절한 문구를 보여주기 위한 것이고,
-   * 실제 차단은 서버 트리거가 한다 — anon 키로 API를 직접 호출하면 이 검사는
-   * 그냥 건너뛰어진다.
-   */
+  /** 메일 주소 꼴인지만 본다(도메인 제한 없음). 받을 수 있는 주소인지는 인증 메일로 확인된다 */
   isAllowedEmail(email) {
     if (typeof email !== 'string') return false;
-    const e = email.trim().toLowerCase();
-    return e.endsWith(ALLOWED_EMAIL_DOMAIN) || e.endsWith(TEST_EMAIL_DOMAIN);
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   },
 
   /** 테스트 계정 주소인지 — 화면에서 가입은 막고 로그인만 받는다 */
@@ -202,11 +197,10 @@ const Auth = {
     if (/Email not confirmed/i.test(code)) return '메일함에서 인증 링크를 먼저 확인해 주세요.';
     if (/over_email_send_rate_limit|rate limit/i.test(code)) return '요청이 너무 잦아요. 잠시 후 다시 시도해 주세요.';
     // Supabase는 형식뿐 아니라 일부 도메인(example.com 등)도 거절한다
-    // auth.users의 enforce_yonsei_email 트리거가 막은 경우.
-    // GoTrue가 DB 예외를 "Database error saving new user"로 감싸 보내서
-    // 원인 문구가 사라진다 — 그래서 여기서 되살려 준다.
+    // 서버 트리거가 막은 경우 — GoTrue가 DB 예외를 "Database error saving new user"로 감싸 보낸다.
+    // (연세 메일 트리거는 open_signup.sql로 지웠다. 아직 안 돌린 서버에서만 이 문구가 나온다)
     if (/Database error saving new user|yonsei_email_required|unexpected_failure/i.test(code)) {
-      return `연세대학교 메일(${ALLOWED_EMAIL_DOMAIN})로만 가입할 수 있어요.`;
+      return '지금은 가입할 수 없어요. 잠시 후 다시 시도해 주세요.';
     }
     if (/validation_failed|invalid format|is invalid|email_address_invalid/i.test(code)) {
       return '사용할 수 없는 이메일 주소예요. 실제로 받을 수 있는 주소를 입력해 주세요.';
