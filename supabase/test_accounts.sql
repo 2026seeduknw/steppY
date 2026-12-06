@@ -1,7 +1,9 @@
 -- 베타 테스트 계정 (@steppy.test) — 2026-11-15
 --
--- 가입은 원래 연세 메일(@yonsei.ac.kr)만 된다(auth_schema.sql의 enforce_yonsei_email 트리거).
--- 테스트용으로 @steppy.test 주소를 하나 더 허용한다.
+-- ⚠️ 2026-12-06 open_signup.sql로 메일 제한 트리거를 지웠다. [1단계]는 다시 실행하지 않는다
+--    (실행하면 함수만 되살아나고, 트리거는 없으니 제한은 돌아오지 않지만 헷갈린다). [2단계]만 쓴다.
+-- (예전) 가입은 연세 메일(@yonsei.ac.kr)만 됐다(auth_schema.sql의 enforce_yonsei_email 트리거).
+-- 테스트용으로 @steppy.test 주소를 하나 더 허용했다.
 --   - Supabase 대시보드 Authentication → Users → Add user → Create new user 에서
 --     "Auto Confirm User"를 켜고 만든다 — 인증 메일 없이 바로 로그인된다.
 --   - 앱 화면에서는 이 주소로 가입을 막는다(js/auth-page.js). API로 직접 만들어도

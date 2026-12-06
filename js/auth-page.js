@@ -32,13 +32,13 @@
       // 처음 여는 사람도 이 탭을 먼저 본다 — "다시 만나서"는 재방문을 전제해
       // 첫 사용자에게 어색했다. 무엇을 하는 화면인지만 말한다.
       title: '이어서 준비할까요',
-      sub: '연세대학교 메일로 로그인하면\n지망 학교와 준비 상황을 어느 기기에서든 이어 볼 수 있어요.',
+      sub: '로그인하면 지망 학교와 준비 상황을\n어느 기기에서든 이어 볼 수 있어요.',
       submit: '로그인',
       autocomplete: 'current-password'
     },
     signup: {
       title: '첫 step 시작하기',
-      sub: '재학생 확인을 위해\n연세대학교 메일(@yonsei.ac.kr)로만 가입할 수 있어요.',
+      sub: '이메일로 가입하고\n교환학생 준비를 한곳에서 시작해요.',
       submit: '가입하고 시작하기',
       autocomplete: 'new-password'
     }
@@ -102,9 +102,9 @@
     const name = (fd.get('name') || '').trim();
 
     if (!email || !password) return showError('이메일과 비밀번호를 모두 입력해 주세요.');
-    // 서버에서도 막지만, 여기서 먼저 걸러야 왜 안 되는지 바로 알 수 있다
+    // 주소 꼴이 아니면 서버까지 보내지 않고 바로 알려 준다
     if (!Auth.isAllowedEmail(email)) {
-      return showError(`연세대학교 메일(${ALLOWED_EMAIL_DOMAIN})로만 이용할 수 있어요.`);
+      return showError('이메일 주소를 다시 확인해 주세요.');
     }
     if (mode === 'signup' && Auth.isTestEmail(email)) {
       return showError('테스트 계정은 운영진이 만들어 드려요.\n받은 이메일·비밀번호로 로그인해 주세요.');
