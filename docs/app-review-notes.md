@@ -30,7 +30,7 @@ The app is free, has no ads, and no in-app purchases. The UI is in Korean.
 - Anyone can create an account with any email address (로그인 > 회원가입, then tap the link in the confirmation email). For convenience, a demo account is entered in the Sign-In Information fields; it already has a confirmed partner school, sample journal entries and a friend, so every feature is visible right away.
 - Bottom tabs: 학교 찾기 (school search) / 학점 인정 (course matching) / 내 저장 (saved schools & preparation checklist) / 기록하기 (journal) / 멘토 (Talky Q&A).
 - Report & block (Journal): on a friend's post tap "⋯", or "신고" under a comment; after reporting, the app offers to block that user. Blocked users are listed in the friends sheet and can be unblocked.
-- Report & hide (Talky): open a question or answer and tap the "⋯" menu > "신고하기", "이 글 숨기기" or "이 작성자의 글 모두 숨기기" (Talky posts are anonymous, so the author is hidden rather than shown).
+- Report & hide (Talky): open another user's question and tap "⋯" (top right) > "신고하기" (report), "이 질문 숨기기" (hide this post) or "이 작성자의 글 모두 숨기기" (hide everything by this author). Each answer has a "신고" button that opens the same menu. Posts marked "예시 글" are built-in examples and have no menu. Talky is anonymous, so authors are hidden rather than shown by name.
 - Reports are reviewed by the operator within 24 hours; offending content is removed and repeat offenders are restricted.
 - Account deletion: tap the profile icon (top left) > "회원 탈퇴", then confirm.
 
@@ -64,7 +64,9 @@ The app is not in a regulated industry. Exchange information comes from Yonsei's
 4. **주요 기능**: 준비하기(체크리스트 하나 체크, 다가오는 마감) → 학점 인정에서 조회하기 → 기록하기에서 기록 하나 쓰기(사진·노래 붙이기)
 5. **사용자 콘텐츠 + 신고·차단**
    - 기록하기 타임라인에서 친구 글의 ⋯ 또는 댓글의 **신고** → 사유 고르고 신고 → 이어서 **차단**
-   - Talky(멘토 탭)에서 질문 하나 열어 ⋯ → **신고하기**, 이어서 '이 작성자의 글 모두 숨기기'
+   - Talky(멘토 탭)에서 **다른 계정이 쓴 질문**을 열어 오른쪽 위 ⋯ → 메뉴 세 가지(신고하기 · 이 질문 숨기기 · 이 작성자의 글 모두 숨기기)가 보이게 잠깐 멈춤 → **신고하기** → 사유 고르고 신고
+   - 신고한 질문은 바로 사라지므로, '이 작성자의 글 모두 숨기기'는 **다른 질문(또는 답변의 '신고')**에서 눌러 보여 준다
+   - '예시 글' 표시가 있는 기본 글과 내가 쓴 글에는 ⋯ 메뉴가 없다(내 글은 '삭제'만 보인다)
    - 친구 관리 시트에서 차단 목록이 보이는 장면
 6. **회원 탈퇴**: 왼쪽 위 프로필 아이콘 → 회원 탈퇴 → 무엇이 지워지는지 보이는 화면 → 탈퇴 확인
    - 데모 계정으로 하면 데모 계정이 사라진다. **녹화용으로 따로 만든 계정**으로 탈퇴하고, 심사용 데모 계정은 남겨 둔다
@@ -73,6 +75,6 @@ The app is not in a regulated industry. Exchange information comes from Yonsei's
 
 - 이제 심사팀도 직접 가입할 수 있지만, 친구·기록이 채워진 화면을 바로 보도록 **로그인 정보 칸에 데모 계정을 넣는다**
 - 데모 계정은 `test1@steppy.test`처럼 대시보드에서 Auto Confirm으로 만든 계정을 쓴다(비밀번호는 App Store Connect에만 직접 입력)
-- 데모 계정에 미리 넣어 둘 것: 확정 파견교, 기록 2~3개, 친구 1명(친구 글·댓글이 타임라인에 보여야 신고·차단을 눌러 볼 수 있다), Talky 질문 1개
+- 데모 계정에 미리 넣어 둘 것: 확정 파견교, 기록 2~3개, 친구 1명(친구 글·댓글이 타임라인에 보여야 신고·차단을 눌러 볼 수 있다), Talky 질문 2개 이상과 답변 1개 — **데모 계정이 아닌 다른 테스트 계정(test2 등)으로** 써야 데모 계정에서 ⋯ 메뉴가 보인다(신고 1번·작성자 숨기기 1번에 하나씩 쓴다)
 - 심사 기간에는 비밀번호를 바꾸지 않는다
 - 신고 처리: 메모에 "24시간 안에 확인"이라고 적었으니, 심사 기간에는 Supabase `content_reports`를 하루 한 번 확인한다
