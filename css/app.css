@@ -2365,3 +2365,7 @@ body[data-page="prepare"] .prepare-main, body[data-page="prepare"] .prepare-asid
 .is-kb-open .modal-scrim { top: var(--kb-top, 0px); bottom: auto; height: var(--kb-vh, 100%); }
 .is-kb-open .modal-panel,
 .is-kb-open #schoolModalScrim .modal-panel { height: auto; max-height: calc(var(--kb-vh, 100vh) - 12px); }
+/* 앱에서 키보드가 떠 있는 동안 탭바 숨김(modal.js trackNativeKeyboard) */
+.kb-up .tabbar { display: none; }
+/* 시트 끝까지 스크롤해도 뒤 화면으로 밀림이 넘어가지 않게(아이폰에서 시트가 들려 뒤가 비쳤다) */
+.modal-panel { overscroll-behavior: contain; }
