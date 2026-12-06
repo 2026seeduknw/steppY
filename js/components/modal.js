@@ -2,7 +2,11 @@
  * 최소한의 모달 열기/닫기 헬퍼. scrim 클릭 · ESC · 닫기 버튼으로 닫힘.
  */
 function openModal(scrimEl) {
-  if (!scrimEl.classList.contains('is-open')) lockPageScroll();
+  if (!scrimEl.classList.contains('is-open')) {
+    lockPageScroll();
+    // 같은 시트를 다시 열 때 지난번에 내려 둔 스크롤이 남지 않게 맨 위부터 보여준다
+    scrimEl.querySelectorAll('.modal-panel').forEach(p => { p.scrollTop = 0; });
+  }
   scrimEl.classList.add('is-open');
 }
 
@@ -150,3 +154,19 @@ function readableText(text) {
   vv.addEventListener('resize', schedule);
   vv.addEventListener('scroll', schedule);
 })();
+
+/**
+ * 앱(iOS): @capacitor/keyboard가 키보드 높이만큼 웹뷰를 줄인다(capacitor.config.json resize: native).
+ * 웹뷰가 줄면 화면 아래 고정 탭바가 키보드 바로 위로 올라오니, 키보드가 떠 있는 동안 <html>에 kb-up을 붙여 숨긴다.
+ */
+(function trackNativeKeyboard() {
+  const K = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Keyboard;
+  if (!K || !K.addListener) return;
+  const root = document.documentElement;
+  K.addListener('keyboardWillShow', () => root.classList.add('kb-up'));
+  K.addListener('keyboardWillHide', () => root.classList.remove('kb-up'));
+})();
+
+/* 다른 화면으로 넘어가면 맨 위에서 시작한다 — 뒤로 가기로 돌아와도 예전 스크롤 자리를 되살리지 않는다 */
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+window.addEventListener('pageshow', () => { if (!location.hash) window.scrollTo(0, 0); });

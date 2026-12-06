@@ -158,8 +158,21 @@ const Friends = (function () {
     const outgoing = rows.filter(r => r.direction === 'outgoing');
     const blocked = blockedRes.ok ? (blockedRes.data || []) : [];
     const code = codeRes.data;
+    const myAvatar = await loadMyAvatarPath();
+    const av = await AppState.signPhotoPaths([myAvatar, ...rows.map(r => r.avatar_path)]);
+    if (!managerScrim || !managerScrim.isConnected) return;
 
     body.innerHTML = `
+      <section class="ft-sec ft-me">
+        <p class="ft-label">내 프로필 사진</p>
+        <div class="ft-row">
+          ${avatarHtml(AppState.profile && AppState.profile.name, av[myAvatar], 'ft-avatar--lg is-me')}
+          <span class="ft-row__name">친구에게 보여요<small>친구·친구 요청 중인 사람만 봐요</small></span>
+          <label class="btn btn--ghost btn--sm ft-me__pick">${myAvatar ? '바꾸기' : '사진 넣기'}<input type="file" accept="image/*" data-avatar-input hidden></label>
+          ${myAvatar ? '<button type="button" class="ft-link" data-avatar-clear>지우기</button>' : ''}
+        </div>
+      </section>
+
       <section class="ft-sec">
         <p class="ft-label">내 초대 코드</p>
         <div class="ft-code-row">
@@ -183,7 +196,7 @@ const Friends = (function () {
         <p class="ft-label">받은 요청 <span class="ft-count">${incoming.length}</span></p>
         ${incoming.map(r => `
           <div class="ft-row">
-            <span class="ft-avatar" aria-hidden="true">${esc(initial(r.name))}</span>
+            ${avatarHtml(r.name, av[r.avatar_path])}
             <span class="ft-row__name">${esc(r.name)}${schoolLine(r) ? `<small>${esc(schoolLine(r))}</small>` : ''}</span>
             <button type="button" class="btn btn--ghost btn--sm" data-reject="${esc(r.friendship_id)}">거절</button>
             <button type="button" class="btn btn--primary btn--sm" data-accept="${esc(r.friendship_id)}">수락</button>
@@ -194,14 +207,14 @@ const Friends = (function () {
         <p class="ft-label">내 친구 <span class="ft-count">${friends.length}</span></p>
         ${friends.length ? friends.map(r => `
           <div class="ft-row">
-            <span class="ft-avatar" aria-hidden="true">${esc(initial(r.name))}</span>
+            ${avatarHtml(r.name, av[r.avatar_path])}
             <span class="ft-row__name">${esc(r.name)}${schoolLine(r) ? `<small>${esc(schoolLine(r))}</small>` : ''}</span>
             <button type="button" class="ft-link" data-remove="${esc(r.friendship_id)}" data-name="${esc(r.name)}">삭제</button>
             <button type="button" class="ft-link ft-link--danger" data-block="${esc(r.user_id)}" data-name="${esc(r.name)}">차단</button>
           </div>`).join('') : `<p class="ft-muted">아직 친구가 없어요.<br>위 코드를 공유해 보세요.</p>`}
         ${outgoing.map(r => `
           <div class="ft-row ft-row--pending">
-            <span class="ft-avatar" aria-hidden="true">${esc(initial(r.name))}</span>
+            ${avatarHtml(r.name, av[r.avatar_path])}
             <span class="ft-row__name">${esc(r.name)} <em>수락 대기 중</em></span>
             <button type="button" class="ft-link" data-remove="${esc(r.friendship_id)}" data-name="${esc(r.name)}">취소</button>
           </div>`).join('')}
@@ -231,8 +244,73 @@ const Friends = (function () {
 
   function initial(name) { return (String(name || '?').trim()[0] || '?').toUpperCase(); }
 
+  /** 프로필 사진이 있으면 사진, 없으면 이름 첫 글자 */
+  function avatarHtml(name, url, extra = '') {
+    return `<span class="ft-avatar${extra ? ' ' + extra : ''}" aria-hidden="true">${url
+      ? `<img src="${esc(url)}" alt="" loading="lazy" draggable="false">` : esc(initial(name))}</span>`;
+  }
+
+  /* ---------------------------------------------------------------- 프로필 사진
+   * diary-photos/<내 id>/avatar-<uuid>.jpg 에 올리고 profiles.avatar_path 에 경로를 둔다(supabase/profile_avatar.sql).
+   * 정사각형 가운데를 잘라 320px JPEG로 줄인다. 바꾸면 예전 파일은 지운다.
+   */
+  async function loadMyAvatarPath() {
+    const res = await supabaseClient.from('profiles').select('avatar_path').eq('id', me()).maybeSingle();
+    return res.error || !res.data ? null : res.data.avatar_path || null;   // SQL 적용 전(열 없음)이면 null
+  }
+
+  function squareJpeg(file, size = 320) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const side = Math.min(img.naturalWidth, img.naturalHeight);
+        const c = document.createElement('canvas');
+        c.width = c.height = size;
+        c.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+        URL.revokeObjectURL(url);
+        c.toBlob(b => (b ? resolve(b) : reject(new Error('toBlob'))), 'image/jpeg', 0.85);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image')); };
+      img.src = url;
+    });
+  }
+
+  async function setAvatar(file) {
+    const old = await loadMyAvatarPath();
+    let path = null;
+    if (file) {
+      const src = window.HeicFix ? await HeicFix.prepare(file) : file;   // 아이폰 HEIC → JPEG(필요할 때만)
+      const blob = await squareJpeg(src);
+      path = `${me()}/avatar-${crypto.randomUUID()}.jpg`;
+      const up = await supabaseClient.storage.from('diary-photos').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+      if (up.error) throw up.error;
+    }
+    const res = await supabaseClient.from('profiles').update({ avatar_path: path }).eq('id', me());
+    if (res.error) {
+      if (path) await supabaseClient.storage.from('diary-photos').remove([path]);
+      throw res.error;
+    }
+    if (old && old !== path) await supabaseClient.storage.from('diary-photos').remove([old]);
+  }
+
   function wireManager(body, code) {
     const refresh = () => { renderManager(); refreshBadges(); };
+
+    const avatarInput = body.querySelector('[data-avatar-input]');
+    if (avatarInput) avatarInput.addEventListener('change', async () => {
+      const file = avatarInput.files && avatarInput.files[0];
+      if (!file) return;
+      toast('사진을 올리는 중…');
+      try { await setAvatar(file); toast('프로필 사진을 바꿨어요'); renderManager(); }
+      catch (e) { console.warn('[avatar]', e && e.message); toast('사진을 올리지 못했어요. 잠시 후 다시 시도해 주세요.'); }
+    });
+    const avatarClear = body.querySelector('[data-avatar-clear]');
+    if (avatarClear) avatarClear.addEventListener('click', async () => {
+      if (!window.confirm('프로필 사진을 지울까요?')) return;
+      try { await setAvatar(null); toast('프로필 사진을 지웠어요'); renderManager(); }
+      catch (e) { toast('지우지 못했어요. 잠시 후 다시 시도해 주세요.'); }
+    });
     const text = inviteMessage(code);
 
     body.querySelector('[data-copy]').addEventListener('click', async () => {
@@ -691,7 +769,10 @@ const Friends = (function () {
     const hasFriends = Object.keys(friends).length > 0;
     if (res.error || !hasFriends) return { hasFriends, posts: [] };
     const rows = (res.data || []).filter(r => friends[r.user_id]);
-    const urls = await AppState.signPhotoPaths(rows.filter(r => (r.photos || []).length).map(r => r.photos[0]));
+    const urls = await AppState.signPhotoPaths([
+      ...rows.filter(r => (r.photos || []).length).map(r => r.photos[0]),
+      ...rows.map(r => friends[r.user_id].avatar_path)
+    ]);
     const posts = rows.map(r => {
       const f = friends[r.user_id];
       const entry = { date: r.entry_date, createdAt: r.created_at, title: r.title || '', body: r.body || '', location: r.location, weather: r.weather, song: r.song, nowPlaying: r.now_playing };
@@ -699,7 +780,7 @@ const Friends = (function () {
       const school = f.school_name ? [f.school_name, f.school_city || f.school_country].filter(Boolean).join(' · ') : '';
       info.who = f.name; info.school = school;
       const loc = typeof placeEn === 'function' ? placeEn(r.location) : (r.location || {});
-      return { who: f.name, school, city: loc.city || loc.country || '', time: r.created_at, title: entry.title, body: entry.body,
+      return { who: f.name, avatar: urls[f.avatar_path] || '', school, city: loc.city || loc.country || '', time: r.created_at, title: entry.title, body: entry.body,
         url: (r.photos || []).length ? (urls[r.photos[0]] || '') : '', info };
     });
     return { hasFriends, posts };

@@ -239,7 +239,7 @@
     slot.innerHTML = `<ol class="ftl">${posts.map((p, i) => `
       <li class="ftl__item">
         <article class="ftl__card">
-          <div class="ftl__who"><span class="ftl__av">${esc(p.who[0] || '?')}</span><b>${esc(p.who)}</b>${p.school ? `<span class="ftl__school">${esc(p.school)}</span>` : ''}<span class="ftl__time">${clock(p.time)}</span></div>
+          <div class="ftl__who"><span class="ftl__av">${p.avatar ? `<img src="${esc(p.avatar)}" alt="" loading="lazy" draggable="false">` : esc(p.who[0] || '?')}</span><b>${esc(p.who)}</b>${p.school ? `<span class="ftl__school">${esc(p.school)}</span>` : ''}<span class="ftl__time">${clock(p.time)}</span></div>
           ${p.url ? `
           <div class="ftl__photo">
             <img class="ftl__img" data-k="${k++}" src="${esc(p.url)}" alt="${esc(p.title || p.who + '의 사진')}" loading="lazy" draggable="false">
