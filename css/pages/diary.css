@@ -2028,6 +2028,38 @@ body[data-page="journal"][data-theme] .diary-featured__card[data-stack] .diary-s
 /* 프로필 사진 — 이름 첫 글자 자리를 사진이 채운다(friends.js avatarHtml) */
 .ft-avatar { overflow: hidden; }
 .ft-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.ft-avatar--lg { width: 48px; height: 48px; font-size: var(--fs-body); }
-.ft-me .ft-row { align-items: center; }
-.ft-me__pick { cursor: pointer; }
+.ft-avatar--lg { width: 52px; height: 52px; font-size: var(--fs-body); }
+
+/* 친구 시트 — 위계: 내 카드(사진·이름·초대) → 코드로 추가 한 줄 → 받은 요청 → 내 친구 목록(카드 하나) → 바닥 안내
+   예전엔 사진·코드·추가·목록이 같은 무게의 제목+줄로 나란히 쌓여 무엇이 주인지 안 보였다 */
+#ftManagerBody { gap: 16px; }
+.ft-me {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px; border-radius: 16px; background: var(--diary-surface-alt); border: 1px solid var(--diary-line);
+}
+.ft-me__avatar { position: relative; flex: none; cursor: pointer; }
+.ft-me__cam {
+  position: absolute; right: -2px; bottom: -2px; width: 20px; height: 20px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--diary-surface); color: var(--diary-text);
+  border: 1px solid var(--diary-line-strong);
+}
+.ft-me__info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.ft-me__name { font-size: var(--fs-body); font-weight: 800; }
+.ft-me__code { font-size: var(--fs-micro); color: var(--diary-text-dim); }
+.ft-me__code b { font-variant-numeric: tabular-nums; letter-spacing: 0.08em; color: var(--diary-text); user-select: all; -webkit-user-select: all; }
+.ft-me__clear { padding: 0; margin-top: 2px; }
+.ft-me__actions { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.ft-hint { margin-top: -8px; font-size: var(--fs-micro); }
+.ft-list {
+  list-style: none; margin: 0; padding: 4px 14px; border-radius: 16px;
+  background: var(--diary-surface); border: 1px solid var(--diary-line);
+}
+.ft-list .ft-row { padding: 10px 0; }
+.ft-list .ft-row + .ft-row { border-top: 1px solid var(--diary-line); }
+.ft-row--pending .ft-avatar { opacity: .6; }
+.ft-empty-note { padding: 4px 0; }
+/* 내 카드의 초대하기 — 카드 안 보조 버튼이라 작게(칩 크기) */
+.ft-me .ft-me__actions .btn { height: 30px; min-height: 0; padding: 0 12px; font-size: 12px; border-radius: 999px; }
+/* 친구 시트 높이 — 94vh는 아래가 비고, 내용만큼(약 58%)은 친구가 늘 때마다 시트가 자라 들쭉날쭉했다.
+   그 중간(76vh)으로 고정하고, 친구가 많아지면 시트 안에서 스크롤한다 */
+#friendsScrim .modal-panel { height: 76vh; max-height: 76vh; padding-bottom: calc(var(--space-4) + var(--safe-bottom, 0px)); }

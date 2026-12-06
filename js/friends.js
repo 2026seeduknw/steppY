@@ -135,7 +135,7 @@ const Friends = (function () {
     managerScrim.innerHTML = `
       <div class="modal-panel modal-panel--sm ft-panel">
         <button class="modal-close" data-modal-close aria-label="닫기">✕</button>
-        <h2 class="ft-title">친구</h2>
+        <h2 class="ft-title">Friends</h2>
         <div id="ftManagerBody"><p class="ft-muted">불러오는 중…</p></div>
       </div>`;
     wireModalDismiss(managerScrim);
@@ -162,62 +162,65 @@ const Friends = (function () {
     const av = await AppState.signPhotoPaths([myAvatar, ...rows.map(r => r.avatar_path)]);
     if (!managerScrim || !managerScrim.isConnected) return;
 
-    body.innerHTML = `
-      <section class="ft-sec ft-me">
-        <p class="ft-label">내 프로필 사진</p>
-        <div class="ft-row">
-          ${avatarHtml(AppState.profile && AppState.profile.name, av[myAvatar], 'ft-avatar--lg is-me')}
-          <span class="ft-row__name">친구에게 보여요<small>친구·친구 요청 중인 사람만 봐요</small></span>
-          <label class="btn btn--ghost btn--sm ft-me__pick">${myAvatar ? '바꾸기' : '사진 넣기'}<input type="file" accept="image/*" data-avatar-input hidden></label>
-          ${myAvatar ? '<button type="button" class="ft-link" data-avatar-clear>지우기</button>' : ''}
-        </div>
-      </section>
-
-      <section class="ft-sec">
-        <p class="ft-label">내 초대 코드</p>
-        <div class="ft-code-row">
-          <strong class="ft-code" id="ftCode">${esc(code)}</strong>
-          <button type="button" class="btn btn--ghost btn--sm" data-copy>복사</button>
-          <button type="button" class="btn btn--primary btn--sm" data-share>공유</button>
-        </div>
-        <p class="ft-muted">‘공유’로 보낸 링크를 친구가 누르면 앱이 있는 사람은 바로 친구가 되고, 없는 사람은 App Store로 가요.<br>코드를 직접 입력하면 요청이 와요.<br>코드는 친구에게만 알려 주세요.</p>
-      </section>
-
-      <section class="ft-sec">
-        <p class="ft-label">친구 코드로 추가</p>
-        <form class="ft-add" id="ftAddForm">
-          <input type="text" id="ftAddInput" class="ft-input" placeholder="친구 코드 8자리" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false">
-          <button type="submit" class="btn btn--primary btn--sm">요청</button>
-        </form>
-      </section>
-
-      ${incoming.length ? `
-      <section class="ft-sec">
-        <p class="ft-label">받은 요청 <span class="ft-count">${incoming.length}</span></p>
-        ${incoming.map(r => `
-          <div class="ft-row">
-            ${avatarHtml(r.name, av[r.avatar_path])}
-            <span class="ft-row__name">${esc(r.name)}${schoolLine(r) ? `<small>${esc(schoolLine(r))}</small>` : ''}</span>
-            <button type="button" class="btn btn--ghost btn--sm" data-reject="${esc(r.friendship_id)}">거절</button>
-            <button type="button" class="btn btn--primary btn--sm" data-accept="${esc(r.friendship_id)}">수락</button>
-          </div>`).join('')}
-      </section>` : ''}
-
-      <section class="ft-sec">
-        <p class="ft-label">내 친구 <span class="ft-count">${friends.length}</span></p>
-        ${friends.length ? friends.map(r => `
-          <div class="ft-row">
+    const myName = (AppState.profile && AppState.profile.name) || '나';
+    const friendRow = (r) => `
+          <li class="ft-row">
             ${avatarHtml(r.name, av[r.avatar_path])}
             <span class="ft-row__name">${esc(r.name)}${schoolLine(r) ? `<small>${esc(schoolLine(r))}</small>` : ''}</span>
             <button type="button" class="ft-link" data-remove="${esc(r.friendship_id)}" data-name="${esc(r.name)}">삭제</button>
             <button type="button" class="ft-link ft-link--danger" data-block="${esc(r.user_id)}" data-name="${esc(r.name)}">차단</button>
-          </div>`).join('') : `<p class="ft-muted">아직 친구가 없어요.<br>위 코드를 공유해 보세요.</p>`}
-        ${outgoing.map(r => `
-          <div class="ft-row ft-row--pending">
+          </li>`;
+
+    body.innerHTML = `
+      <section class="ft-me" aria-label="내 프로필">
+        <label class="ft-me__avatar" aria-label="${myAvatar ? '프로필 사진 바꾸기' : '프로필 사진 넣기'}">
+          ${avatarHtml(myName, av[myAvatar], 'ft-avatar--lg is-me')}
+          <span class="ft-me__cam" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
+          <input type="file" accept="image/*" data-avatar-input hidden>
+        </label>
+        <div class="ft-me__info">
+          <strong class="ft-me__name">${esc(myName)}</strong>
+          <span class="ft-me__code">초대 코드 <b id="ftCode">${esc(code)}</b></span>
+          ${myAvatar ? '<button type="button" class="ft-link ft-me__clear" data-avatar-clear>사진 지우기</button>' : ''}
+        </div>
+        <div class="ft-me__actions">
+          <button type="button" class="btn btn--primary btn--sm" data-share>초대하기</button>
+          <button type="button" class="ft-link" data-copy>코드 복사</button>
+        </div>
+      </section>
+
+      <form class="ft-add" id="ftAddForm">
+        <input type="text" id="ftAddInput" class="ft-input" placeholder="친구 코드 8자리 입력" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="친구 코드">
+        <button type="submit" class="btn btn--ghost btn--sm">요청</button>
+      </form>
+      <p class="ft-muted ft-hint">초대 링크를 누르면 바로 친구가 되고, 코드를 입력하면 요청이 가요.</p>
+
+      ${incoming.length ? `
+      <section class="ft-sec">
+        <p class="ft-label">받은 요청 <span class="ft-count">${incoming.length}</span></p>
+        <ul class="ft-list">
+        ${incoming.map(r => `
+          <li class="ft-row">
             ${avatarHtml(r.name, av[r.avatar_path])}
-            <span class="ft-row__name">${esc(r.name)} <em>수락 대기 중</em></span>
+            <span class="ft-row__name">${esc(r.name)}${schoolLine(r) ? `<small>${esc(schoolLine(r))}</small>` : ''}</span>
+            <button type="button" class="ft-link" data-reject="${esc(r.friendship_id)}">거절</button>
+            <button type="button" class="btn btn--primary btn--sm" data-accept="${esc(r.friendship_id)}">수락</button>
+          </li>`).join('')}
+        </ul>
+      </section>` : ''}
+
+      <section class="ft-sec">
+        <p class="ft-label">내 친구 <span class="ft-count">${friends.length}</span></p>
+        ${friends.length || outgoing.length ? `
+        <ul class="ft-list">
+          ${friends.map(friendRow).join('')}
+          ${outgoing.map(r => `
+          <li class="ft-row ft-row--pending">
+            ${avatarHtml(r.name, av[r.avatar_path])}
+            <span class="ft-row__name">${esc(r.name)}<small>수락 대기 중</small></span>
             <button type="button" class="ft-link" data-remove="${esc(r.friendship_id)}" data-name="${esc(r.name)}">취소</button>
-          </div>`).join('')}
+          </li>`).join('')}
+        </ul>` : `<p class="ft-muted ft-empty-note">아직 친구가 없어요.<br>위 ‘초대하기’로 링크를 보내 보세요.</p>`}
       </section>
 
       ${blocked.length ? `
@@ -230,8 +233,7 @@ const Friends = (function () {
           </div>`).join('')}
       </details>` : ''}
 
-      <p class="ft-muted ft-foot">불쾌한 글은 타임라인에서 신고할 수 있어요 · 문의 <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></p>`;
-
+      <p class="ft-muted ft-foot">코드는 친구에게만 알려 주세요.<br>불쾌한 글은 타임라인에서 신고할 수 있어요.<br>문의 <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></p>`;
     wireManager(body, code);
   }
 
