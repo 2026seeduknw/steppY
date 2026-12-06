@@ -74,7 +74,7 @@
 }
 .saved-empty__title { font-size: var(--fs-body); font-weight: 700; color: var(--ink-900); }
 .saved-empty__sub { font-size: var(--fs-small); line-height: 1.5; color: var(--ink-600); word-break: keep-all; }
-.saved-empty__btn { margin-top: var(--space-2); align-self: stretch; height: 46px; }
+.saved-empty .saved-empty__btn { margin-top: var(--space-2); align-self: stretch; height: 36px; min-height: 0; padding-block: 0; font-size: var(--fs-small); }
 
 /* ---- 희망대학표 ----
    한 줄 = 한 학교. 순위 · 이름(+국가·학과·기간 한 줄) · 위아래/고치기. 세로를 아끼려고
