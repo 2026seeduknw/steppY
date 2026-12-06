@@ -2360,3 +2360,8 @@ body[data-page="prepare"] .prepare-main, body[data-page="prepare"] .prepare-asid
 .prep-chips { justify-content: space-between; }
 .prep-chip { flex: 0 0 auto; padding-left: 4px; padding-right: 4px; }
 .prep-chip__title { overflow: visible; text-overflow: clip; }
+
+/* 키보드가 열리면 바텀시트를 보이는 영역 안으로 줄인다(modal.js trackKeyboardViewport) */
+.is-kb-open .modal-scrim { top: var(--kb-top, 0px); bottom: auto; height: var(--kb-vh, 100%); }
+.is-kb-open .modal-panel,
+.is-kb-open #schoolModalScrim .modal-panel { height: auto; max-height: calc(var(--kb-vh, 100vh) - 12px); }
