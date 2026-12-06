@@ -341,3 +341,8 @@ body[data-page="consult"] .home-hero { padding-top: 11px; }
 .talky-guard__reasons { display: flex; flex-direction: column; gap: 2px; }
 .talky-guard__reason { display: flex; align-items: center; gap: 10px; padding: 8px 4px; font-size: var(--fs-body); cursor: pointer; }
 .talky-guard__actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+
+/* 키보드가 열리면 질문 상세를 보이는 영역만큼만 — 맨 아래 답변 입력칸이 키보드 바로 위에 붙는다
+   (modal.js trackKeyboardViewport). 홈 인디케이터 여백도 키보드가 덮으니 줄인다. */
+.is-kb-open .mentor-page { top: var(--kb-top, 0px); bottom: auto; height: var(--kb-vh, 100%); }
+.is-kb-open .m2d-bar { padding-bottom: 10px; }

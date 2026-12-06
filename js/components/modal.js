@@ -122,3 +122,31 @@ function readableText(text) {
     .replace(/\)\s+\(/g, ')<br>(')
     .replace(/(?<=[가-힣])\.\s+/g, '.<br>');   // 한국어 문장 끝만(Univ. of 같은 약어는 그대로)
 }
+
+/**
+ * iOS 키보드에 입력칸이 가리지 않게 — 화면 전체를 덮는 고정 레이어(Talky 질문 상세, 바텀시트)는
+ * 키보드가 올라와도 높이가 그대로라 맨 아래 입력칸(답변 쓰기 등)이 키보드 뒤로 숨는다.
+ * 키보드가 열리면 보이는 영역(visualViewport)의 높이·위치를 CSS 변수로 넘기고
+ * <html>에 is-kb-open을 붙인다. 레이어는 그 값으로 줄어든다(app.css · consult.css).
+ */
+(function trackKeyboardViewport() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const root = document.documentElement;
+  let raf = 0;
+  const update = () => {
+    raf = 0;
+    const open = window.innerHeight - vv.height > 120;
+    root.classList.toggle('is-kb-open', open);
+    if (open) {
+      root.style.setProperty('--kb-vh', `${Math.round(vv.height)}px`);
+      root.style.setProperty('--kb-top', `${Math.round(vv.offsetTop)}px`);
+    } else {
+      root.style.removeProperty('--kb-vh');
+      root.style.removeProperty('--kb-top');
+    }
+  };
+  const schedule = () => { if (!raf) raf = requestAnimationFrame(update); };
+  vv.addEventListener('resize', schedule);
+  vv.addEventListener('scroll', schedule);
+})();
