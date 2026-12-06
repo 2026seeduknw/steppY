@@ -68,13 +68,16 @@
 
 /* ---- 빈 상태 ---- */
 .saved-empty {
-  padding: var(--space-5) var(--space-4);
+  padding: var(--space-3) var(--space-4);
   border: 1.5px dashed var(--line-200); border-radius: var(--radius-row, 14px);
-  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px;
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px;
 }
 .saved-empty__title { font-size: var(--fs-body); font-weight: 700; color: var(--ink-900); }
 .saved-empty__sub { font-size: var(--fs-small); line-height: 1.5; color: var(--ink-600); word-break: keep-all; }
-.saved-empty .saved-empty__btn { margin-top: var(--space-2); align-self: stretch; height: 36px; min-height: 0; padding-block: 0; font-size: var(--fs-small); }
+.saved-empty .saved-empty__btn { margin-top: 6px; align-self: stretch; height: 36px; min-height: 0; padding-block: 0; font-size: var(--fs-small); }
+/* 준비하기 탭 체크리스트와 같은 올리브(prepare.css --prep-olive) */
+.saved-empty .saved-empty__btn.btn--accent { background: #647845; color: #fff; }
+.saved-empty .saved-empty__btn.btn--accent:active { background: var(--mint-500); }
 
 /* ---- 희망대학표 ----
    한 줄 = 한 학교. 순위 · 이름(+국가·학과·기간 한 줄) · 위아래/고치기. 세로를 아끼려고
