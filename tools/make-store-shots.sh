@@ -11,12 +11,13 @@ mkdir -p "$OUT" "$OUT63"
 
 # 파일이름|원본|작은 글씨|첫 줄|둘째 줄|아래 색
 SHOTS=(
-  "01-schools|06-schools.png|Four Steps! · 01|가고 싶은 학교를|지구본에서 찾아요|#E3ECF6"
+  "01-schools|06-schools.png|Four Steps! · 01|가고 싶은 학교를|찾아요|#E3ECF6"
   "02-school-detail|07-school-detail.png|Four Steps! · 01|날씨·지도·지원 조건|학교 정보를 한눈에|#E9EEF3"
-  "03-prepare|09-prepare.png|Four Steps! · 02|국제처 일정에 맞춰|할 일을 챙겨 드려요|#E6EAF2"
-  "04-credits|08b-credits-search.png|Four Steps! · 03|학점 인정 가능성,|근거까지 미리 확인해요|#E7EEDD"
+  "03-credits|08b-credits-search.png|Four Steps! · 02|학점 인정 가능성,|근거까지 미리 확인해요|#E7EEDD"
+  "04-prepare|09-prepare.png|Four Steps! · 03|국제처 일정에 맞춰|할 일을 챙겨 드려요|#E6EAF2"
   "05-journal|10-journal.png|Four Steps! · 04|교환 생활의 모든 날을|한 곳에 기록해요|#F3ECE2"
   "06-diary|11-diary.png|Four Steps! · 04|사진과 손글씨로|다이어리를 꾸며요|#F4E9EA"
+  "07-mysteps|12-mysteps.png|Four Steps! · 04|교환 기간 동안 했던|여행들을 기록해요|#DCEBF8"
 )
 [[ -n "$EXTRA_SHOTS" ]] && SHOTS+=("${(@f)EXTRA_SHOTS}")
 
