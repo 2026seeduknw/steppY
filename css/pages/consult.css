@@ -158,6 +158,10 @@
 .mentor-form { display: flex; flex-direction: column; gap: var(--space-4); }
 .mentor-form__field { display: flex; flex-direction: column; gap: 6px; }
 .mentor-form__label { font-size: var(--fs-small); font-weight: 700; color: var(--ink-700); }
+.talky-id { display: flex; flex-wrap: wrap; gap: 8px; }
+.talky-id .chip { min-height: 32px; padding: 6px var(--space-3); font-size: var(--fs-small); }
+.talky-id .chip:disabled { opacity: 0.45; }
+.talky-id .chip.is-selected { background: var(--v2-dark, #1F2A44); border-color: var(--v2-dark, #1F2A44); color: #fff; }
 .mentor-form__note { margin: 0; font-size: var(--fs-micro); line-height: 1.5; color: var(--ink-500); word-break: keep-all; }
 .mentor-form input[type="text"],
 .mentor-form select,

@@ -17,38 +17,38 @@ Recorded on a physical iPhone running the latest iOS, starting from app launch:
 It shows: launch and onboarding, browsing without an account, sign-up (email + email confirmation), login, the main features, user-generated content with reporting and blocking (Friends Today and Talky), and account deletion (Profile icon > 회원 탈퇴). The app has no paid content or in-app purchases.
 
 2. PURPOSE AND AUDIENCE
-steppY helps university students prepare for and record their study-abroad exchange semester. The content is based on Yonsei University's (Seoul, Korea) exchange program. It gathers information scattered across long PDF booklets and notices:
+steppY helps university students prepare for and record their study-abroad exchange semester. The content is based on Yonsei University's (Seoul, Korea) exchange program. It gathers information scattered across PDF booklets and notices:
 - Search the 270+ partner universities and check eligibility against the student's own GPA and language scores
 - Find courses at the partner school similar to the student's major (for credit-transfer planning)
 - A preparation checklist and deadline timeline (applications, visa, insurance, departure)
-- Talky: an anonymous Q&A board between students
+- Talky: student Q&A board (anonymous by default, or with the writer's name if chosen)
 - A private travel journal during the exchange, optionally shared with friends
-The app is free, has no ads, and no in-app purchases. The UI is in Korean.
+The UI is in Korean.
 Native features: camera and photo library (journal and profile photos) and push notifications (deadline reminders).
 
 3. HOW TO ACCESS
 - Most features work without an account: on the first screen tap "건너뛰기" or "로그인 없이 둘러보기".
 - Anyone can create an account with any email address (로그인 > 회원가입, then tap the link in the confirmation email). For convenience, a demo account is entered in the Sign-In Information fields; it already has a confirmed partner school, sample journal entries and a friend, so every feature is visible right away.
-- Bottom tabs depend on the user's stage. The demo account has a confirmed school, so it shows 홈 (checklist & deadlines) / 학점 인정 (course matching) / 기록하기 (journal) / 멘토 (Talky Q&A). Without an account the tabs include 학교 찾기 (school search).
+- Tabs depend on the user's stage. The demo account (confirmed school) shows 홈 / 학점 인정 (course matching) / 기록하기 (journal) / 멘토 (Talky). Without an account the tabs include 학교 찾기 (school search).
 - Report & block (Journal): 기록하기 tab > "Friends Today" lists friends' records posted today. Tap "⋯" on a record > choose a reason > 신고하기; it is hidden at once and the app offers to block the user. Friends Today > 친구 관리 also lists friends with 차단 and blocked users with unblock.
-- Report & hide (Talky): open another user's question and tap "⋯" (top right) > "신고하기" (report), "이 질문 숨기기" (hide this post) or "이 작성자의 글 모두 숨기기" (hide everything by this author). Answers have a "신고" button with the same menu. Posts marked "예시 글" are built-in examples without a menu.
+- Report & hide (Talky): open another user's question and tap "⋯" (top right) > "신고하기" (report), "이 질문 숨기기" (hide this post) or "이 작성자의 글 모두 숨기기" (hide everything by this author). Answers have a "신고" button with the same menu.
 - Reports are reviewed by the operator within 24 hours; offending content is removed and repeat offenders are restricted.
 - Account deletion: tap the profile icon (top left) > "회원 탈퇴", then confirm.
 
 4. EXTERNAL SERVICES
 - Supabase: authentication, database, file storage (journal photos), server functions
-- Vercel: hosts the website (mysteppy.com) and the version-check file
+- Vercel: website hosting (mysteppy.com)
 - Apple Push Notification service: optional reminders
-- Open-Meteo: weather for a journal entry, requested by our server using only the city's center coordinates
+- Open-Meteo: weather for a journal entry (via our server, city coordinates only)
 - iTunes Search API and Last.fm API: song search when attaching a song to a journal entry
 - OpenStreetMap: map embed on a school's detail page
 No AI services, payment processors or advertising SDKs are used.
 
 5. REGIONAL DIFFERENCES
-The app works the same in every region. All content is in Korean and follows Yonsei University's exchange program rules; anyone can sign up.
+Same in every region. Content is in Korean and follows Yonsei's exchange rules; anyone can sign up.
 
 6. REGULATED INDUSTRY / THIRD-PARTY MATERIAL
-The app is not in a regulated industry. Exchange information comes from Yonsei's publicly available exchange program materials, and every screen tells users to confirm details with the university's official notices. Partner university names and logos are shown only to identify each school; the terms of use state this and that steppY is not affiliated with those universities.
+Not a regulated industry. Exchange information comes from Yonsei's public exchange program materials, and screens tell users to confirm details with official notices. Partner university names and logos are shown only to identify each school; the terms of use state this and that steppY is not affiliated with those universities.
 ```
 
 ---

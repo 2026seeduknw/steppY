@@ -223,17 +223,18 @@ const Friends = (function () {
         </ul>` : `<p class="ft-muted ft-empty-note">아직 친구가 없어요.<br>위 ‘초대하기’로 링크를 보내 보세요.</p>`}
       </section>
 
-      ${blocked.length ? `
-      <details class="ft-sec ft-blocked">
-        <summary>차단한 사용자 ${blocked.length}</summary>
-        ${blocked.map(r => `
-          <div class="ft-row">
-            <span class="ft-row__name">${esc(r.name)}</span>
-            <button type="button" class="ft-link" data-unblock="${esc(r.user_id)}">차단 해제</button>
-          </div>`).join('')}
-      </details>` : ''}
+      <p class="ft-muted ft-foot">코드는 친구에게만 알려 주세요.<br>불쾌한 기록은 Friends Today 카드의 ⋯에서 신고할 수 있어요.<br>문의 <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></p>
 
-      <p class="ft-muted ft-foot">코드는 친구에게만 알려 주세요.<br>불쾌한 글은 타임라인에서 신고할 수 있어요.<br>문의 <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></p>`;
+      <details class="ft-blocked">
+        <summary>차단한 친구 관리${blocked.length ? ` ${blocked.length}` : ''}</summary>
+        ${blocked.length ? `<ul class="ft-blocked__list">${blocked.map(r => `
+          <li class="ft-row">
+            <span class="ft-row__name">${esc(r.name)}</span>
+            <button type="button" class="ft-link" data-unblock="${esc(r.user_id)}" data-name="${esc(r.name)}">차단 해제</button>
+          </li>`).join('')}</ul>
+        <p class="ft-muted ft-blocked__note">차단을 풀어도 친구 관계는 돌아오지 않아요.<br>다시 친구가 되려면 초대 코드로 요청해 주세요.</p>`
+        : `<p class="ft-muted ft-blocked__note">차단한 친구가 없어요.</p>`}
+      </details>`;
     wireManager(body, code);
   }
 
@@ -358,7 +359,10 @@ const Friends = (function () {
         if (!window.confirm(`${t.dataset.name}님을 차단할까요? 친구 관계가 끊기고, 서로의 기록과 댓글이 보이지 않아요.`)) return;
         await api.block(t.dataset.block); toast('차단했어요'); refresh();
       } else if (t.dataset.unblock) {
-        await api.unblock(t.dataset.unblock); toast('차단을 풀었어요'); refresh();
+        if (!window.confirm(`${t.dataset.name || '이 사용자'}님의 차단을 풀까요?`)) return;
+        const res = await api.unblock(t.dataset.unblock);
+        if (res && res.ok === false) { toast('차단을 풀지 못했어요. 잠시 후 다시 시도해 주세요.'); return; }
+        toast('차단을 풀었어요'); refresh();
       }
     });
   }

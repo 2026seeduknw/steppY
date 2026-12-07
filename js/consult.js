@@ -378,7 +378,7 @@
     return questionCardHtml({
       id: q.id, flag, country: q.country, title: q.title, count: Talkguard.visibleAnswers(q).length,
       fav: !q.sample && AppState.isQuestionFavorite(q.id),
-      meta: `${sName ? `${escapeHtml(sName)} · ` : ''}${timeAgo(q.createdAt)}`
+      meta: `${q.authorName ? `${escapeHtml(q.authorName)} · ` : ''}${sName ? `${escapeHtml(sName)} · ` : ''}${timeAgo(q.createdAt)}`
     });
   }
 
@@ -608,6 +608,40 @@
     return { sheet, close };
   }
 
+  /* ------------------------------------------------- 작성자 표시(익명 / 이름) */
+
+  // 마지막에 고른 값을 기억한다(기본은 익명). 이름은 서버가 프로필에서 읽어 넣는다(talky_show_name.sql).
+  const IDENTITY_KEY = 'steppy.talky.showName';
+  const myTalkyName = () => ((AppState.profile && AppState.profile.name) || '').trim();
+  const lastShowName = () => { try { return localStorage.getItem(IDENTITY_KEY) === '1'; } catch (e) { return false; } };
+  function identityChipsHtml(scope) {
+    const name = myTalkyName();
+    const on = lastShowName() && !!name;
+    return `
+      <div class="talky-id" role="radiogroup" data-identity="${scope}">
+        <button type="button" class="chip${on ? '' : ' is-selected'}" role="radio" aria-checked="${!on}" data-show-name="0">익명</button>
+        <button type="button" class="chip${on ? ' is-selected' : ''}" role="radio" aria-checked="${on}" data-show-name="1"${name ? '' : ' disabled'}>${name ? `이름 표시 · ${escapeHtml(name)}` : '이름 표시'}</button>
+      </div>`;
+  }
+  function wireIdentity(root) {
+    root.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-show-name]');
+      if (!btn || btn.disabled) return;
+      const group = btn.closest('[data-identity]');
+      group.querySelectorAll('[data-show-name]').forEach(b => {
+        const sel = b === btn;
+        b.classList.toggle('is-selected', sel);
+        b.setAttribute('aria-checked', String(sel));
+      });
+    });
+  }
+  function readIdentity(root, scope) {
+    const sel = root.querySelector(`[data-identity="${scope}"] .is-selected`);
+    const on = !!sel && sel.dataset.showName === '1';
+    try { localStorage.setItem(IDENTITY_KEY, on ? '1' : '0'); } catch (e) { /* 무시 */ }
+    return on;
+  }
+
   /* ------------------------------------------------------------- 질문하기 */
 
   function openAskSheetImpl() {
@@ -637,14 +671,19 @@
               <span class="mentor-form__label">내용</span>
               <textarea name="body" required placeholder="상황을 자세히 적어주면 상세한 답변을 받기 쉬워져요"></textarea>
             </label>
+            <div class="mentor-form__field">
+              <span class="mentor-form__label">작성자 표시</span>
+              ${identityChipsHtml('ask')}
+            </div>
             <!-- 민감정보 공개 가능성 안내(개인정보 보호법 제23조 제3항) — Talky 글은 비공개로 할 수 없다 -->
-            <p class="mentor-form__note">질문은 이름 없이 모든 회원에게 보여요.<br>연락처, 건강·종교처럼 민감한 내용은 쓰지 말아 주세요.</p>
+            <p class="mentor-form__note">질문은 모든 회원에게 보여요. 익명이면 이름이 나오지 않아요.<br>연락처, 건강·종교처럼 민감한 내용은 쓰지 말아 주세요.</p>
             <button type="submit" class="btn btn--accent btn--block" id="askSubmitBtn">질문 등록</button>
           </form>
         </div>
       </div>`;
     openSheet(html, {
       onOpen: (sheet, close) => {
+        wireIdentity(sheet);
         let selectedSchool = null;
         let selectedCountry = '';
 
@@ -680,7 +719,8 @@
           if (!title || !body) return;
           submitBtn.disabled = true;
           submitBtn.textContent = '등록 중…';
-          const res = await AppState.askQuestion({ country: selectedCountry, schoolId: selectedSchool, title, body });
+          const showName = readIdentity(sheet, 'ask');
+          const res = await AppState.askQuestion({ country: selectedCountry, schoolId: selectedSchool, title, body, showName });
           if (!res.ok) {
             submitBtn.disabled = false;
             submitBtn.textContent = '질문 등록';
@@ -785,13 +825,15 @@
       </div>`;
   }
 
-  /** 답변 카드 — 이름 없이 순서대로 A, B, C… 로만 구분한다(작성자를 드러내지 않는다). 내 답변이면 지울 수 있다 */
+  /** 답변 카드 — 익명이면 순서대로 A, B, C…, 이름 표시를 고른 답변이면 그 이름. 내 답변이면 지울 수 있다 */
   function answerItemTemplate(a, i) {
     const letter = String.fromCharCode(65 + (i % 26));
     const mine = AppState.isAuthed && typeof Auth !== 'undefined' && a.authorId && a.authorId === Auth.userId;
+    const av = a.authorName ? escapeHtml(Array.from(a.authorName)[0]) : letter;
+    const who = a.authorName ? escapeHtml(a.authorName) : `답변 ${letter}`;
     return `
       <div class="m2d-a">
-        <div class="m2d-a__who"><span class="m2d-a__av${i ? ' is-alt' : ''}">${letter}</span>답변 ${letter}${mine ? ' · 내 답변' : ''}</div>
+        <div class="m2d-a__who"><span class="m2d-a__av${i ? ' is-alt' : ''}">${av}</span>${who}${mine ? ' · 내 답변' : ''}</div>
         <p class="m2d-a__body">${escapeHtml(a.body).replace(/\n/g, '<br>')}</p>
         <div class="m2d-a__foot">${timeAgo(a.createdAt)}${mine ? `<button type="button" class="m2d-del" data-del-answer="${escapeHtml(a.id)}">삭제</button>`
           : a.sample ? '' : `<button type="button" class="m2d-del" data-guard-answer="${escapeHtml(a.id)}">신고</button>`}</div>
@@ -846,7 +888,7 @@
         <p class="m2d-country">${flag} ${escapeHtml(q.country)}${sName ? ` · ${escapeHtml(sName)}` : ''}</p>
         <h1 class="m2d-title">${escapeHtml(q.title)}</h1>
         <p class="m2d-body">${escapeHtml(q.body).replace(/\n/g, '<br>')}</p>
-        <div class="m2d-meta">${timeAgo(q.createdAt)}</div>
+        <div class="m2d-meta">${q.authorName ? escapeHtml(q.authorName) : '익명'} · ${timeAgo(q.createdAt)}</div>
         ${relatedReviewsHtml(q)}
         <div class="m2-sec"><h2>답변 ${Talkguard.visibleAnswers(q).length}</h2></div>
         <div id="mentorAnswerList">${answersHtml()}</div>
@@ -854,6 +896,7 @@
       ${q.sample ? `
       <div class="m2d-bar"><span class="m2d-bar__in">예시 질문에는 답변할 수 없어요</span></div>` : isOwn ? '' : `
       <form class="m2d-bar" id="answerForm">
+        <button type="button" class="m2d-bar__id" id="answerIdentity" aria-pressed="${lastShowName() && !!myTalkyName()}" aria-label="작성자 표시 바꾸기">${lastShowName() && myTalkyName() ? '이름' : '익명'}</button>
         <textarea class="m2d-bar__in" name="body" rows="1" required placeholder="알고 계신 범위에서 답변해 주세요."></textarea>
         <button type="submit" class="m2d-bar__btn" id="answerSubmitBtn">등록</button>
       </form>`}`;
@@ -908,6 +951,15 @@
     if (form) {
       // 입력창은 한 줄로 시작해서 쓰는 만큼 늘어난다(최대 5줄쯤)
       const ta = form.querySelector('textarea');
+      // 익명 ↔ 이름 — 프로필 이름이 없으면 익명만 된다
+      const idBtn = form.querySelector('#answerIdentity');
+      idBtn.addEventListener('click', () => {
+        if (!myTalkyName()) { if (typeof showToast === 'function') showToast('프로필에 이름을 넣으면 이름으로 답할 수 있어요'); return; }
+        const on = idBtn.getAttribute('aria-pressed') !== 'true';
+        idBtn.setAttribute('aria-pressed', String(on));
+        idBtn.textContent = on ? '이름' : '익명';
+        if (typeof showToast === 'function') showToast(on ? `${myTalkyName()} 이름으로 답변해요` : '익명으로 답변해요');
+      });
       ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 120) + 'px'; });
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -918,7 +970,9 @@
         const submitBtn = page.querySelector('#answerSubmitBtn');
         submitBtn.disabled = true;
         submitBtn.textContent = '등록 중…';
-        const res = await AppState.submitAnswer({ questionId: q.id, body });
+        const showName = idBtn.getAttribute('aria-pressed') === 'true';
+        try { localStorage.setItem(IDENTITY_KEY, showName ? '1' : '0'); } catch (e2) { /* 무시 */ }
+        const res = await AppState.submitAnswer({ questionId: q.id, body, showName });
         if (!res.ok) {
           submitBtn.disabled = false;
           submitBtn.textContent = '등록';

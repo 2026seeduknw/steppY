@@ -144,6 +144,17 @@ function formatGpa(v) {
   return (cents % 10 === 0 ? (cents / 100).toFixed(1) : (cents / 100).toFixed(2));
 }
 
+/**
+ * Talky 글쓰기 RPC — 이름 표시(p_show_name)를 받는 새 판을 먼저 부르고, 서버에 아직 없으면
+ * (talky_show_name.sql 전, PGRST202) 예전 판으로 익명으로 쓴다. 이름을 고른 글이 이름 없이
+ * 올라가는 건 괜찮지만, 반대(익명을 고른 글에 이름)는 생기지 않는다.
+ */
+async function talkyRpc(name, args, showName) {
+  const res = await supabaseClient.rpc(name, Object.assign({}, args, { p_show_name: !!showName }));
+  if (res.error && res.error.code === 'PGRST202') return supabaseClient.rpc(name, args);
+  return res;
+}
+
 function emptyState(displayName) {
   return {
     profile: {
@@ -385,15 +396,14 @@ const AppState = {
    * 잔액을 원자적으로 확인·차감/적립한 "성공한 값"을 받은 뒤에야 로컬 상태를 바꾼다.
    * 실패(크레딧 부족 등)를 사용자에게 보여줘야 해서 큐에 흘려보내지 않고 직접 await한다.
    */
-  async askQuestion({ country, schoolId, title, body }) {
+  async askQuestion({ country, schoolId, title, body, showName = false }) {
     if (!this.isAuthed) return { ok: false, error: 'auth_required' };
-    const { data, error } = await supabaseClient.rpc('ask_question', {
-      p_country: country, p_school_id: schoolId || null, p_title: title, p_body: body
-    });
+    const args = { p_country: country, p_school_id: schoolId || null, p_title: title, p_body: body };
+    const { data, error } = await talkyRpc('ask_question', args, showName);
     if (error) return { ok: false, error };
     const row = Array.isArray(data) ? data[0] : data;
     const question = {
-      id: row.id, authorId: row.author_id, country: row.country, schoolId: row.school_id,
+      id: row.id, authorId: row.author_id, authorName: row.author_name || null, country: row.country, schoolId: row.school_id,
       title: row.title, body: row.body, createdAt: row.created_at, answers: []
     };
     MOCK.mentorQuestions.unshift(question);
@@ -402,14 +412,12 @@ const AppState = {
     return { ok: true, question };
   },
 
-  async submitAnswer({ questionId, body }) {
+  async submitAnswer({ questionId, body, showName = false }) {
     if (!this.isAuthed) return { ok: false, error: 'auth_required' };
-    const { data, error } = await supabaseClient.rpc('submit_answer', {
-      p_question_id: questionId, p_body: body
-    });
+    const { data, error } = await talkyRpc('submit_answer', { p_question_id: questionId, p_body: body }, showName);
     if (error) return { ok: false, error };
     const row = Array.isArray(data) ? data[0] : data;
-    const answer = { id: row.id, authorId: row.author_id, body: row.body, createdAt: row.created_at };
+    const answer = { id: row.id, authorId: row.author_id, authorName: row.author_name || null, body: row.body, createdAt: row.created_at };
     const question = MOCK.mentorQuestions.find(q => q.id === questionId);
     if (question) question.answers.push(answer);
     this.save();
