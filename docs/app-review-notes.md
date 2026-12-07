@@ -2,7 +2,7 @@
 
 App Store Connect → 앱 → 버전 → **App Review 정보 → 메모(Notes)** 칸에 아래 영문을 붙여 넣는다.
 `[DEMO_EMAIL]` · `[DEMO_PASSWORD]`는 넣지 말고, 같은 화면의 **로그인 정보(사용자 이름·암호)** 칸에 직접 입력한다.
-화면 녹화 링크는 `[RECORDING_URL]` 자리에 넣는다(아래 "녹화 순서" 참고).
+화면 녹화 링크(2026-12-07 Google Drive, 링크가 있는 모든 사용자)는 아래 1번에 넣어 두었다.
 
 ---
 
@@ -13,7 +13,7 @@ Thank you for reviewing steppY. Answers to each item below.
 
 1. SCREEN RECORDING
 Recorded on a physical iPhone running the latest iOS, starting from app launch:
-[RECORDING_URL]
+https://drive.google.com/file/d/13kyU2tqSjfvV9oMSTgWpqTuOC6i6qYq6/view?usp=sharing
 It shows: launch and onboarding, browsing without an account, sign-up (email + email confirmation), login, the main features, user-generated content with reporting and blocking (Friends Today and Talky), and account deletion (Profile icon > 회원 탈퇴). The app has no paid content or in-app purchases.
 
 2. PURPOSE AND AUDIENCE
@@ -56,7 +56,7 @@ Not a regulated industry. Exchange information comes from Yonsei's public exchan
 ## 녹화 순서 (실제 iPhone, 최신 iOS)
 
 설정 → 제어 센터에 '화면 기록'을 추가하고, 앱을 완전히 끈 상태에서 녹화를 시작한다.
-3~5분이면 충분하다. 끝나면 YouTube(일부 공개)나 Google Drive(링크가 있는 모든 사용자)에 올려 링크를 `[RECORDING_URL]`에 넣는다.
+3~5분이면 충분하다. 끝나면 YouTube(일부 공개)나 Google Drive(링크가 있는 모든 사용자)에 올려 링크를 Notes 1번에 넣는다.
 
 1. 홈 화면에서 steppY 아이콘을 눌러 **앱 실행** → 온보딩 몇 장 넘기기
 2. **둘러보기**: '건너뛰기' → 학교 찾기에서 학교 하나 열어 보기
