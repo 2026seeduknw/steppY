@@ -219,16 +219,23 @@
    * 신고한 글은 신고한 사람에게 바로 숨긴다.
    */
   const Talkguard = (function () {
+    // 계정마다 따로 둔다 — 한 기기에서 계정을 바꿔 쓰면 다른 계정이 숨긴 글까지 안 보이던 문제(2026-12-07)
     const KEY = 'steppy.talky.hidden';
-    let saved;
-    try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { saved = {}; }
-    const sets = {
-      q: new Set(saved.q || []),      // 숨긴 질문 id
-      a: new Set(saved.a || []),      // 숨긴 답변 id
-      u: new Set(saved.u || [])       // 차단한 작성자 id
+    const keyFor = () => `${KEY}:${(typeof Auth !== 'undefined' && Auth.userId) || 'guest'}`;
+    let loadedKey = null;
+    const sets = { q: new Set(), a: new Set(), u: new Set() };   // 숨긴 질문 / 숨긴 답변 / 차단한 작성자
+    const cur = () => {
+      const k = keyFor();
+      if (k !== loadedKey) {
+        let saved;
+        try { saved = JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { saved = {}; }
+        sets.q = new Set(saved.q || []); sets.a = new Set(saved.a || []); sets.u = new Set(saved.u || []);
+        loadedKey = k;
+      }
+      return sets;
     };
     const save = () => {
-      try { localStorage.setItem(KEY, JSON.stringify({ q: [...sets.q], a: [...sets.a], u: [...sets.u] })); } catch (e) { /* 무시 */ }
+      try { localStorage.setItem(keyFor(), JSON.stringify({ q: [...sets.q], a: [...sets.a], u: [...sets.u] })); } catch (e) { /* 무시 */ }
     };
     const REASONS = [
       ['abuse', '욕설·혐오·괴롭힘'],
@@ -285,7 +292,7 @@
         setTimeout(() => scrim.remove(), 300);
         if (msg) toast(msg);
       };
-      const hideItem = () => { sets[kind === 'question' ? 'q' : 'a'].add(item.id); save(); };
+      const hideItem = () => { cur(); sets[kind === 'question' ? 'q' : 'a'].add(item.id); save(); };
 
       scrim.addEventListener('click', async (e) => {
         if (e.target.closest('[data-step="report"]')) {
@@ -302,7 +309,7 @@
         }
         if (e.target.closest('[data-block]')) {
           if (!window.confirm(`이 작성자가 쓴 질문과 답변이 모두 안 보이게 돼요.\n계속할까요?`)) return;
-          sets.u.add(item.authorId); save();
+          cur().u.add(item.authorId); save();
           done('이 작성자의 글을 숨겼어요');
           onChange();
           return;
@@ -322,8 +329,8 @@
 
     return {
       open,
-      hiddenQuestion: (q) => !q.sample && (sets.q.has(q.id) || (q.authorId && sets.u.has(q.authorId))),
-      visibleAnswers: (q) => q.answers.filter(a => !sets.a.has(a.id) && !(a.authorId && sets.u.has(a.authorId)))
+      hiddenQuestion: (q) => { const s = cur(); return !q.sample && (s.q.has(q.id) || (q.authorId && s.u.has(q.authorId))); },
+      visibleAnswers: (q) => { const s = cur(); return q.answers.filter(a => !s.a.has(a.id) && !(a.authorId && s.u.has(a.authorId))); }
     };
   })();
 
