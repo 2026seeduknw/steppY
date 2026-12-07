@@ -905,8 +905,13 @@
     document.body.appendChild(page);
     document.body.classList.add('is-sheet-open');
     requestAnimationFrame(() => page.classList.add('is-open'));
+    // 다 덮은 뒤에는 뒤 화면(목록·탭바)을 그리지 않는다 — 키보드가 뜰 때 웹뷰가 줄면
+    // 뒤 화면까지 다시 배치·그리느라 버벅였다. 닫기 시작할 때 되돌린다.
+    const coverTimer = setTimeout(() => document.body.classList.add('m2d-covered'), 320);
 
     const close = () => {
+      clearTimeout(coverTimer);
+      document.body.classList.remove('m2d-covered');
       page.classList.remove('is-open');
       document.body.classList.remove('is-sheet-open');
       setTimeout(() => page.remove(), 300);
@@ -960,7 +965,16 @@
         idBtn.textContent = on ? '이름' : '익명';
         if (typeof showToast === 'function') showToast(on ? `${myTalkyName()} 이름으로 답변해요` : '익명으로 답변해요');
       });
-      ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 120) + 'px'; });
+      // 글자마다 높이를 다시 재면 레이아웃을 매번 새로 해서 타자가 끊긴다 — 한 프레임에 한 번만
+      let sizeRaf = 0;
+      ta.addEventListener('input', () => {
+        if (sizeRaf) return;
+        sizeRaf = requestAnimationFrame(() => {
+          sizeRaf = 0;
+          ta.style.height = 'auto';
+          ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
+        });
+      });
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!AppState.isAuthed) { location.href = 'auth.html'; return; }

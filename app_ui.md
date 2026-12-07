@@ -514,7 +514,7 @@ steppY 의 현재 위계:
 > 패스가 아니라 **SB 어그로 폰트**(`'SB Aggro Light'`, `css/components.css` 의 `@font-face`)로 바꿨다.
 > 아래 패스 방식은 아직 `[data-wordmark]`(`.brand-head` 등)에 남아 있다.
 
-`assets/wordmark-glyphs.json` 에 A–Z, a–z, `!` 만 있다. 한글도 물음표도 쉼표도 없다.
+`tools/wordmark-glyphs.json` 에 A–Z, a–z, `!` 만 있다. 한글도 물음표도 쉼표도 없다.
 [js/wordmark-text.js](js/wordmark-text.js) 가 `[data-wordmark]` 안에서 **알파벳이
 이어지는 구간만** 잘라 SVG 로 갈아 끼우고 나머지는 Pretendard 로 남긴다.
 

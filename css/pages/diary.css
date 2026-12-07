@@ -1845,60 +1845,13 @@ body[data-page="journal"][data-theme] .report-entry__caption { font-family: var(
    ========================================================================== */
 
 /* 카드 */
-.ft-card {
-  background: var(--diary-surface); color: var(--diary-text);
-  border: 1px solid var(--diary-line); border-radius: var(--radius-lg);
-  padding: var(--space-3); display: flex; flex-direction: column; gap: 10px;
-}
-.ft-card__head { display: flex; align-items: center; gap: 10px; }
-.ft-card__who { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.35; }
-.ft-card__who strong { font-size: var(--fs-body); }
-.ft-card__who strong em { font-style: normal; font-size: var(--fs-micro); font-weight: 700; color: var(--diary-text-faint); margin-left: 4px; }
-.ft-card__who span { font-size: var(--fs-micro); color: var(--diary-text-faint); }
-.ft-card__who .ft-card__school { color: var(--diary-text-dim); font-size: var(--fs-small); }
 .ft-avatar {
   flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
   background: var(--diary-surface-alt); color: var(--diary-text); font-weight: 800; font-size: var(--fs-small);
   border: 1px solid var(--diary-line);
 }
 .ft-avatar.is-me { background: var(--diary-accent); color: var(--diary-surface); border-color: transparent; }
-.ft-more {
-  flex: none; width: 32px; height: 32px; border-radius: 50%; border: 0; background: transparent;
-  color: var(--diary-text-dim); font-size: 20px; line-height: 1; cursor: pointer;
-}
-.ft-photos {
-  position: relative; display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
-  border-radius: var(--radius-md); background: var(--diary-surface-alt); aspect-ratio: 4 / 3;
-  scrollbar-width: none;
-}
-.ft-photos::-webkit-scrollbar { display: none; }
-.ft-photos img { flex: none; width: 100%; height: 100%; object-fit: cover; scroll-snap-align: center; -webkit-user-drag: none; }
-.ft-photos--skeleton { animation: ft-pulse 1.2s ease-in-out infinite; }
-.ft-photos__count {
-  position: sticky; right: 8px; bottom: 8px; margin: auto 8px 8px auto; align-self: flex-end;
-  flex: none; width: max-content; white-space: nowrap;
-  padding: 2px 8px; border-radius: var(--radius-pill); background: rgba(0,0,0,.55); color: #fff; font-size: 11px;
-}
-@keyframes ft-pulse { 50% { opacity: .55; } }
-.ft-card__title { margin: 0; font-size: var(--fs-h3); line-height: 1.35; }
-.ft-card__body { margin: 0; font-size: var(--fs-body); line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
-.ft-card__meta, .ft-card__song { margin: 0; font-size: var(--fs-small); color: var(--diary-text-dim); }
-.ft-card__actions { display: flex; gap: 6px; border-top: 1px solid var(--diary-line); padding-top: 8px; }
-.ft-act {
-  display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: var(--radius-pill);
-  border: 0; background: transparent; color: var(--diary-text-dim); font: inherit; font-size: var(--fs-small);
-  font-weight: 700; cursor: pointer;
-}
-.ft-act.is-on { color: var(--coral-500); }
-
 /* 댓글 */
-.ft-comments[hidden] { display: none; }
-.ft-clist { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.ft-comment p { margin: 2px 0 0; font-size: var(--fs-small); line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
-.ft-comment__top { display: flex; align-items: baseline; gap: 8px; font-size: var(--fs-small); }
-.ft-comment__top span { color: var(--diary-text-faint); font-size: var(--fs-micro); margin-right: auto; }
-.ft-cform { display: flex; gap: 8px; }
-
 /* 입력 / 링크 */
 .ft-input {
   flex: 1; min-width: 0; padding: 9px 12px; border-radius: var(--radius-pill);
@@ -1908,11 +1861,6 @@ body[data-page="journal"][data-theme] .report-entry__caption { font-family: var(
 .ft-link { border: 0; background: transparent; padding: 2px 4px; font: inherit; font-size: var(--fs-micro); font-weight: 700; color: var(--diary-text-faint); cursor: pointer; }
 .ft-link--danger { color: var(--coral-500); }
 .ft-muted { margin: 0; font-size: var(--fs-small); color: var(--diary-text-faint); line-height: 1.5; }
-.ft-center { text-align: center; padding: var(--space-4) 0; }
-.ft-empty { text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; }
-.ft-empty__title { margin: 0; font-weight: 800; }
-.ft-more-btn { margin-top: var(--space-2); }
-
 /* 친구 관리 · 이용 안내 · 신고 시트 */
 .ft-panel { padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); max-height: 88vh; overflow-y: auto; color: var(--diary-text); }
 .ft-title { margin: 0; font-size: var(--fs-h3); }

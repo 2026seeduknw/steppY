@@ -136,6 +136,11 @@ function readableText(text) {
 (function trackKeyboardViewport() {
   const vv = window.visualViewport;
   if (!vv) return;
+  // 앱에서는 키보드 플러그인이 웹뷰 자체를 줄인다(아래 trackNativeKeyboard). 여기까지 같이 움직이면
+  // 웹뷰가 줄어드는 동안 innerHeight·visualViewport 값이 잠깐 어긋나 is-kb-open이 켜졌다 꺼지고,
+  // 질문 상세·팝업 높이가 두 번 바뀌며 화면이 깨지고 버벅였다(2026-12-07). 웹(사파리)에서만 쓴다.
+  const cap = window.Capacitor;
+  if (cap && cap.isNativePlatform && cap.isNativePlatform()) return;
   const root = document.documentElement;
   let raf = 0;
   const update = () => {

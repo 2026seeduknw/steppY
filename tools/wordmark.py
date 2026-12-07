@@ -24,7 +24,7 @@ from PIL import Image
 
 HERE   = pathlib.Path(__file__).parent
 ASSETS = HERE.parent / 'assets'
-ATLAS  = ASSETS / 'wordmark-glyphs.json'   # 앱에도 실린다 — js/wordmark-text.js 가 같은 파일을 읽는다
+ATLAS  = HERE / 'wordmark-glyphs.json'     # 도구끼리만 쓴다(make-splash.py). 앱에는 싣지 않는다(2026-12-07)
 
 # 어느 시트의 몇 번째 줄에 어떤 글자가 있는지. 줄 번호는 --list 로 확인한다.
 SHEETS = [

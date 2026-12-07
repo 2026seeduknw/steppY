@@ -354,4 +354,9 @@ body[data-page="consult"] .home-hero { padding-top: 11px; }
 /* 키보드가 열리면 질문 상세를 보이는 영역만큼만 — 맨 아래 답변 입력칸이 키보드 바로 위에 붙는다
    (modal.js trackKeyboardViewport). 홈 인디케이터 여백도 키보드가 덮으니 줄인다. */
 .is-kb-open .mentor-page { top: var(--kb-top, 0px); bottom: auto; height: var(--kb-vh, 100%); }
-.is-kb-open .m2d-bar { padding-bottom: 10px; }
+.is-kb-open .m2d-bar,
+.kb-up .m2d-bar { padding-bottom: 10px; }   /* 키보드 위에서는 홈 인디케이터 여백이 필요 없다 */
+/* 질문 상세가 화면을 다 덮은 동안 뒤 화면은 그리지 않는다(js/consult.js m2d-covered) */
+.m2d-covered .page-shell,
+.m2d-covered #app-nav,
+.m2d-covered #mentor-float { visibility: hidden; content-visibility: hidden; }
