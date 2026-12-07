@@ -386,9 +386,10 @@ const Friends = (function () {
   ];
 
   /* 신고한 친구 기록은 이 기기에서 바로 숨긴다(Talky와 같은 방식) — Friends Today가 거른다 */
-  const HIDDEN_KEY = 'steppy_hidden_entries';
-  function hiddenEntries() { try { return new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) || '[]')); } catch (e) { return new Set(); } }
-  function hideEntry(id) { const s = hiddenEntries(); s.add(id); try { localStorage.setItem(HIDDEN_KEY, JSON.stringify([...s])); } catch (e) { /* 무시 */ } }
+  // 신고해 숨긴 친구 기록 — 계정마다 따로 둔다(한 기기에서 계정을 바꿔 써도 섞이지 않게)
+  const hiddenKey = () => `steppy_hidden_entries:${me() || 'guest'}`;
+  function hiddenEntries() { try { return new Set(JSON.parse(localStorage.getItem(hiddenKey()) || '[]')); } catch (e) { return new Set(); } }
+  function hideEntry(id) { const s = hiddenEntries(); s.add(id); try { localStorage.setItem(hiddenKey(), JSON.stringify([...s])); } catch (e) { /* 무시 */ } }
 
   function openReport({ kind, targetId, targetUser, name, onDone }) {
     const scrim = makeScrim('friendsReportScrim');
