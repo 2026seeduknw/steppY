@@ -913,3 +913,6 @@ body[data-page="journal"] {
 .rec-cityprompt__later { display: block; width: 100%; margin-top: 6px; padding: 12px; border: none; background: none; font: inherit; font-size: 0.88rem; font-weight: 600; color: var(--ink-400, #94A3B8); cursor: pointer; }
 .ftl__av { overflow: hidden; }
 .ftl__av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* 친구 기록 신고·차단 — 시간 옆 작은 ⋯ */
+.ftl__time { margin-left: auto; }
+.ftl__more { flex: none; width: 28px; height: 24px; margin: -4px -6px -4px 0; border: 0; background: none; color: var(--v2-ink-faint); font-size: 16px; line-height: 1; cursor: pointer; }

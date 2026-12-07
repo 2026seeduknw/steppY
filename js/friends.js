@@ -70,10 +70,10 @@ const Friends = (function () {
           <h2 class="ft-title">친구 기능 이용 안내</h2>
           <p class="ft-lead">친구에게 공개한 기록은 친구 목록에 있는 분들만 볼 수 있어요.<br>기록마다 공개 여부를 고를 수 있어요.</p>
           <ul class="ft-rules">
-            <li>친구에게는 내 <b>이름과 파견 학교(국가·도시)</b>가 보여요.</li>
+            <li>친구에게는 내 <b>이름·프로필 사진·파견 학교</b>와 친구 공개 기록(직접 넣은 도시 포함)이 보여요.</li>
             <li>욕설·혐오·성적인 내용, 타인을 괴롭히거나 사칭하는 글은 올릴 수 없어요</li>
             <li>불쾌한 글이나 댓글은 <b>신고</b>하고, 사용자는 <b>차단</b>할 수 있어요.<br>차단하면 서로의 기록이 보이지 않아요.</li>
-            <li>신고된 내용은 운영자가 확인 후 이용을 제한할 예정입니다.</li>
+            <li>steppY는 이런 글과 사용자를 용납하지 않아요.<br>신고되면 운영자가 24시간 안에 확인해 지우고, 어긴 사용자는 이용을 제한해요.</li>
             <li>문의 <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></li>
           </ul>
           <div class="ft-actions">
@@ -385,7 +385,12 @@ const Friends = (function () {
     ['other', '기타']
   ];
 
-  function openReport({ kind, targetId, targetUser, name }) {
+  /* 신고한 친구 기록은 이 기기에서 바로 숨긴다(Talky와 같은 방식) — Friends Today가 거른다 */
+  const HIDDEN_KEY = 'steppy_hidden_entries';
+  function hiddenEntries() { try { return new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) || '[]')); } catch (e) { return new Set(); } }
+  function hideEntry(id) { const s = hiddenEntries(); s.add(id); try { localStorage.setItem(HIDDEN_KEY, JSON.stringify([...s])); } catch (e) { /* 무시 */ } }
+
+  function openReport({ kind, targetId, targetUser, name, onDone }) {
     const scrim = makeScrim('friendsReportScrim');
     scrim.innerHTML = `
       <div class="modal-panel modal-panel--sm ft-panel">
@@ -409,12 +414,14 @@ const Friends = (function () {
       const res = await api.report({ kind, targetId, targetUser, reason });
       closeModal(scrim);
       if (!res.ok) { toast('신고하지 못했어요. 잠시 후 다시 시도해 주세요.'); return; }
+      if (kind === 'entry') hideEntry(targetId);
       toast('신고했어요. 확인 후 조치할게요.');
       if (targetUser && window.confirm(`${name || '이 사용자'}님을 차단할까요? 서로의 기록과 댓글이 보이지 않아요.`)) {
         await api.block(targetUser);
         toast('차단했어요');
         reloadTimeline();
       }
+      if (typeof onDone === 'function') onDone();
     });
   }
 
@@ -770,7 +777,8 @@ const Friends = (function () {
     if (listRes.ok) (listRes.data || []).filter(r => r.direction === 'friend').forEach(r => { friends[r.user_id] = r; });
     const hasFriends = Object.keys(friends).length > 0;
     if (res.error || !hasFriends) return { hasFriends, posts: [] };
-    const rows = (res.data || []).filter(r => friends[r.user_id]);
+    const hidden = hiddenEntries();
+    const rows = (res.data || []).filter(r => friends[r.user_id] && !hidden.has(r.id));
     const urls = await AppState.signPhotoPaths([
       ...rows.filter(r => (r.photos || []).length).map(r => r.photos[0]),
       ...rows.map(r => friends[r.user_id].avatar_path)
@@ -782,11 +790,11 @@ const Friends = (function () {
       const school = f.school_name ? [f.school_name, f.school_city || f.school_country].filter(Boolean).join(' · ') : '';
       info.who = f.name; info.school = school;
       const loc = typeof placeEn === 'function' ? placeEn(r.location) : (r.location || {});
-      return { who: f.name, avatar: urls[f.avatar_path] || '', school, city: loc.city || loc.country || '', time: r.created_at, title: entry.title, body: entry.body,
+      return { id: r.id, userId: r.user_id, who: f.name, avatar: urls[f.avatar_path] || '', school, city: loc.city || loc.country || '', time: r.created_at, title: entry.title, body: entry.body,
         url: (r.photos || []).length ? (urls[r.photos[0]] || '') : '', info };
     });
     return { hasFriends, posts };
   }
 
-  return { openManager, mountTimeline, reloadTimeline, refreshBadges, recentPosts, todayFeed, shareInvite, ensureTerms };
+  return { openManager, mountTimeline, reloadTimeline, refreshBadges, recentPosts, todayFeed, shareInvite, ensureTerms, report: openReport };
 })();

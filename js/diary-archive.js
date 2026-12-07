@@ -239,7 +239,7 @@
     slot.innerHTML = `<ol class="ftl">${posts.map((p, i) => `
       <li class="ftl__item">
         <article class="ftl__card">
-          <div class="ftl__who"><span class="ftl__av">${p.avatar ? `<img src="${esc(p.avatar)}" alt="" loading="lazy" draggable="false">` : esc(p.who[0] || '?')}</span><b>${esc(p.who)}</b>${p.school ? `<span class="ftl__school">${esc(p.school)}</span>` : ''}<span class="ftl__time">${clock(p.time)}</span></div>
+          <div class="ftl__who"><span class="ftl__av">${p.avatar ? `<img src="${esc(p.avatar)}" alt="" loading="lazy" draggable="false">` : esc(p.who[0] || '?')}</span><b>${esc(p.who)}</b>${p.school ? `<span class="ftl__school">${esc(p.school)}</span>` : ''}<span class="ftl__time">${clock(p.time)}</span><button type="button" class="ftl__more" data-ftl-report="${i}" aria-label="신고·차단">⋯</button></div>
           ${p.url ? `
           <div class="ftl__photo">
             <img class="ftl__img" data-k="${k++}" src="${esc(p.url)}" alt="${esc(p.title || p.who + '의 사진')}" loading="lazy" draggable="false">
@@ -266,6 +266,15 @@
       if (body) body.hidden = !open;
       tg.setAttribute('aria-expanded', String(open));
       tg.setAttribute('aria-label', open ? '내용 접기' : '내용 보기');
+      return;
+    }
+    // 친구 기록 신고 → 이어서 차단을 묻는다(가이드라인 1.2). 신고한 기록은 바로 사라진다
+    const rep = e.target.closest('#archiveFriends [data-ftl-report]');
+    if (rep) {
+      const p = ((rep.closest('#archiveFriends') || {})._posts || [])[Number(rep.dataset.ftlReport)];
+      if (p && typeof Friends !== 'undefined' && Friends.report) {
+        Friends.report({ kind: 'entry', targetId: p.id, targetUser: p.userId, name: p.who, onDone: reloadFriends });
+      }
       return;
     }
     const img = e.target.closest('#archiveFriends .ftl__img');
