@@ -455,22 +455,23 @@
     const [questions, answers] = await Promise.all([
       // strict — 받기에 실패하면 던져서 저장본을 지키고, 정말 0개면 0개로 받아들인다(아래 allowEmpty)
       fetchAll('mentor_questions', {
-        columns: 'id, author_id, country, school_id, title, body, created_at',
+        // '*' — talky_show_name.sql 전에는 author_name 열이 없어, 이름을 적으면 조회가 통째로 실패한다
+        columns: '*',
         order: [['created_at', { ascending: false }], ['id']], strict: true
       }),
       fetchAll('mentor_answers', {
-        columns: 'id, question_id, author_id, body, created_at',
+        columns: '*',
         order: [['created_at', { ascending: true }], ['id']], strict: true
       })
     ]);
     const answersByQuestion = {};
     (answers || []).forEach(a => {
       (answersByQuestion[a.question_id] || (answersByQuestion[a.question_id] = [])).push({
-        id: a.id, authorId: a.author_id, body: a.body, createdAt: a.created_at
+        id: a.id, authorId: a.author_id, authorName: a.author_name || null, body: a.body, createdAt: a.created_at
       });
     });
     return (questions || []).map(q => ({
-      id: q.id, authorId: q.author_id, country: q.country, schoolId: q.school_id,
+      id: q.id, authorId: q.author_id, authorName: q.author_name || null, country: q.country, schoolId: q.school_id,
       title: q.title, body: q.body, createdAt: q.created_at,
       answers: answersByQuestion[q.id] || []
     }));

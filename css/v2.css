@@ -569,6 +569,8 @@ body[data-page="consult"] .m2-head { margin-top: 6px; }
 .m2d-bar__in { flex: 1; min-width: 0; min-height: 44px; max-height: 120px; padding: 12px 16px; border: 0; border-radius: 22px; background: #F1F3F6; font: inherit; font-size: 13px; line-height: 20px; color: var(--v2-ink); resize: none; box-sizing: border-box; display: flex; align-items: center; }
 span.m2d-bar__in { color: var(--v2-ink-faint); }
 .m2d-bar__in::placeholder { color: var(--v2-ink-faint); }
+.m2d-bar__id { flex: none; height: 44px; padding: 0 12px; border: 1px solid #E1E5EB; border-radius: 22px; background: #fff; color: var(--v2-ink-faint); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.m2d-bar__id[aria-pressed="true"] { border-color: var(--v2-dark); color: var(--v2-dark); }
 .m2d-bar__btn { flex: none; height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: var(--v2-dark); color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 
 

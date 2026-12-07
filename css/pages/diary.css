@@ -1930,7 +1930,11 @@ body[data-page="journal"][data-theme] .report-entry__caption { font-family: var(
 .ft-row__name { flex: 1; min-width: 0; font-size: var(--fs-body); display: flex; flex-direction: column; }
 .ft-row__name small { font-size: var(--fs-micro); color: var(--diary-text-faint); }
 .ft-row__name em { font-style: normal; font-size: var(--fs-micro); color: var(--diary-text-faint); margin-left: 4px; }
-.ft-blocked summary { font-size: var(--fs-small); color: var(--diary-text-faint); cursor: pointer; }
+.ft-blocked { margin-top: var(--space-2); text-align: center; }
+.ft-blocked summary { display: inline-block; list-style: none; font-size: 12px; color: var(--diary-text-faint); text-decoration: underline; cursor: pointer; padding: 4px 8px; }
+.ft-blocked summary::-webkit-details-marker { display: none; }
+.ft-blocked__list { list-style: none; margin: var(--space-2) 0 0; padding: 0; text-align: left; }
+.ft-blocked__note { margin: var(--space-2) 0 0; font-size: 12px; }
 .ft-foot { padding-top: var(--space-2); border-top: 1px solid var(--diary-line); }
 .ft-reasons { display: flex; flex-direction: column; gap: 4px; }
 .ft-reason { display: flex; align-items: center; gap: 10px; padding: 8px 4px; font-size: var(--fs-body); cursor: pointer; }
